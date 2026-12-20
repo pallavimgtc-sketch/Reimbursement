@@ -238,8 +238,8 @@ const CONFIG = {
   COMPANY: 'Malani Granite & Tiles',
   CLAIM_PREFIX: 'MGT-',
   CATEGORIES: [
-    { name: 'Daily Allowance – Food' },
-    { name: 'Daily Allowance – Stay' },
+    { name: 'Daily Allowance – Food', allowance:'food' },
+    { name: 'Daily Allowance – Stay', allowance:'stay' },
     { name: 'Travel – Fuel' },
     { name: 'Travel – 2-wheeler', perKm: '2w' },
     { name: 'Travel – 4-wheeler', perKm: '4w' },
@@ -916,8 +916,8 @@ async function viewReports() {
 }
 
 function reportValues(rows) {
-  const H = ['Claim no', 'Expense date', 'Employee', 'Employee code', 'Category', 'Site / customer', 'Description', 'Km', 'Claimed', 'Approved', 'Status', 'Manager note', 'Paid on', 'Payment mode', 'Payment ref'];
-  return [H, ...rows.map(r => { const p = S.people.get(r.employee_id) || {}; return [claimNo(r.id), r.expense_date, p.full_name || p.email || '', p.employee_code || '', r.category, r.site_ref, r.description, r.km ?? '', r.amount, r.approved_amount ?? '', STATUS[r.status] || r.status, r.manager_note, r.paid_at ? localDate(r.paid_at) : '', r.payment_mode, r.payment_ref]; })]; 
+  const H = ['Claim no', 'Expense date', 'Employee', 'Employee code', 'Category', 'Site / customer', 'Description', 'Km', 'Claimed', 'Approved', 'Status', 'Manager note', 'Paid on', 'Payment mode', 'Payment ref', 'Days / nights', 'Allowance rate'];
+  return [H, ...rows.map(r => { const p = S.people.get(r.employee_id) || {}; return [claimNo(r.id), r.expense_date, p.full_name || p.email || '', p.employee_code || '', r.category, r.site_ref, r.description, r.km ?? '', r.amount, r.approved_amount ?? '', STATUS[r.status] || r.status, r.manager_note, r.paid_at ? localDate(r.paid_at) : '', r.payment_mode, r.payment_ref,r.allowance_units??'',r.allowance_rate??'']; })]; 
 }
 function exportCSV(rows) {
   const cell=v=>'"'+String(v??'').replace(/^([\s]*[=+@-])/, "'$1").replace(/"/g,'""')+'"';
@@ -951,7 +951,11 @@ async function viewTeam() {
     <div id="team">
     ${pend.length ? `<section class="panel warn"><h2>Waiting for access · ${pend.length}</h2>${pend.map(p => `<div class="prow" data-u="${esc(p.id)}"><span><b>${esc(p.full_name || '(no name)')}</b><small>${esc(p.email || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</small></span>${roleSel(p).replace('data-f="role"', 'data-pick')}<button type="button" class="primary" data-on>Give access</button></div>`).join('')}</section>` : ''}
     <section class="panel"><h2>Everyone · ${ps.length}</h2><div class="scroll"><table class="tbl stack"><thead><tr><th>Name</th><th>Contact</th><th>Department</th><th>Role</th><th>Access</th></tr></thead><tbody>${ps.map(p => `<tr data-u="${esc(p.id)}"><td><b>${esc(p.full_name || '(no name)')}</b>${p.id === S.me.id ? ' <span class="mute">(you)</span>' : ''}${p.employee_code ? `<br><span class="mute small">${esc(p.employee_code)}</span>` : ''}</td><td>${esc(p.email || '')}${p.phone ? `<br><span class="mute small">${esc(p.phone)}</span>` : ''}</td><td><input data-f="department" value="${esc(p.department || '')}" placeholder="—" aria-label="Department" maxlength="60"></td><td>${roleSel(p)}</td><td><label class="tog"><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''} ${p.id === S.me.id ? 'disabled' : ''}> ${p.active ? 'Active' : 'No access'}</label></td></tr>`).join('')}</tbody></table></div></section>
-    <div class="two"><section class="panel"><h2>Mileage rates</h2><form id="rates" class="form"><div class="g2"><label>Two-wheeler, ₹ per km<input type="number" id="r2" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_two_wheeler)}"></label><label>Four-wheeler, ₹ per km<input type="number" id="r4" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_four_wheeler)}"></label></div><p class="hint">Used to work out own-vehicle claims from the distance. The starting values are placeholders; set your company's own rates.</p><p class="err" hidden></p><div class="acts"><button class="primary" id="rsave">Save rates</button></div></form></section>
+    <div class="two"><section class="panel"><h2>Daily allowance rates</h2><form id="rates" class="form">
+      <div class="g2"><label>Food (₹ per day)<input id="foodRate" type="number" min="0.01" step="0.01" max="99999999.99" inputmode="decimal" placeholder="Not set" value="${esc(S.settings.rate_food_day ?? '')}"></label>
+      <label>Stay (₹ per night)<input id="stayRate" type="number" min="0.01" step="0.01" max="99999999.99" inputmode="decimal" placeholder="Not set" value="${esc(S.settings.rate_stay_night ?? '')}"></label></div>
+      <p class="hint">One rate for everyone. Leave a rate blank to pause new claims for that expense. Previous claims keep their original rate.</p>
+      <h2>Mileage rates</h2><div class="g2"><label>Two-wheeler, ₹ per km<input type="number" id="r2" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_two_wheeler)}"></label><label>Four-wheeler, ₹ per km<input type="number" id="r4" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_four_wheeler)}"></label></div><p class="hint">Used to work out own-vehicle claims from the distance. Use Save rates to update mileage and daily allowances together.</p><p class="err" hidden></p><div class="acts"><button class="primary" id="rsave">Save rates</button></div></form></section>
     <section class="panel"><h2>Who can do what</h2><dl class="dl roles"><dt>Employee</dt><dd>Submits and tracks their own claims.</dd><dt>Manager</dt><dd>Also approves or rejects other people's claims, and sees reports.</dd><dt>Accounts</dt><dd>Also records payments for approved claims, and sees reports.</dd><dt>Admin</dt><dd>Everything, plus team access and mileage rates.</dd></dl></section></div>
     </div>`;
   v.querySelectorAll('[data-copy]').forEach(btn=>btn.onclick=async()=>{
@@ -981,7 +985,12 @@ async function viewTeam() {
     busy($('#rsave'), async () => {
       const r2 = +$('#r2').value, r4 = +$('#r4').value;
       if (!(r2 >= 0 && r4 >= 0)) throw new Error('Rates must be 0 or more');
-      S.settings = await S.api.updateSettings({ rate_two_wheeler: r2, rate_four_wheeler: r4 }); toast('Rates saved');
+      const edits={rate_two_wheeler:r2,rate_four_wheeler:r4,rate_food_day:+$('#foodRate').value||null,rate_stay_night:+$('#stayRate').value||null};
+      for(const key in edits) if(edits[key]===(S.settings[key]==null?null:Number(S.settings[key]))) delete edits[key];
+      if(!Object.keys(edits).length) return toast('No changes to save.');
+      S.settings=await S.api.updateSettings(edits);
+      for(const [id,key] of [['r2','rate_two_wheeler'],['r4','rate_four_wheeler'],['foodRate','rate_food_day'],['stayRate','rate_stay_night']]) $('#'+id).value=S.settings[key]??'';
+      toast('Rates saved');
     });
   };
 }
@@ -992,9 +1001,9 @@ async function excel(rows,name) {
   try {
     const book=new ExcelJS.Workbook(), sheet=book.addWorksheet('Register',{views:[{state:'frozen',ySplit:1}]});
     sheet.addRows(reportValues(rows));
-    sheet.columns.forEach((col,i)=>col.width=[16,16,27,18,22,25,40,12,18,18,25,35,16,19,25][i]);
-    sheet.autoFilter='A1:O1';
-    for(const i of [9,10]) sheet.getColumn(i).numFmt='"₹"#,##0.00';
+    sheet.columns.forEach((col,i)=>col.width=[16,16,27,18,22,25,40,12,18,18,25,35,16,19,25,18,20][i]);
+    sheet.autoFilter='A1:Q1';
+    for(const i of [9,10,17]) sheet.getColumn(i).numFmt='"₹"#,##0.00';
     sheet.getRow(1).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF183653'}}});
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -1042,6 +1051,7 @@ function claimForm(existing) {
     <form id="cf" class="form">
       <div class="g2"><label>Date of expense<input type="date" id="f_date" required max="${today()}" value="${esc(c.expense_date)}"></label>
         <label>Expense head<select id="f_cat">${CONFIG.CATEGORIES.map(k => `<option value="${esc(k.name)}" ${k.name === c.category ? 'selected' : ''}>${k.name==='Other'?'Other (please specify)':esc(k.name)}</option>`).join('')}${known ? '' : `<option selected>${esc(c.category)}</option>`}</select></label></div>
+      <div class="g2" id="allowanceRow" hidden><label><span id="unitsTitle"></span><input type="number" id="units" min="1" step="1" inputmode="numeric" value="${esc(c.allowance_units ?? 1)}"></label><p id="unitHint" class="hint" aria-live="polite"></p></div>
       <div class="g2" id="kmRow" hidden><label>Distance travelled (km)<input type="number" id="f_km" min="0.1" step="0.1" inputmode="decimal" value="${esc(c.km ?? '')}"></label><p class="hint" id="kmHint"></p></div>
       <label>Amount (₹)<input type="number" id="f_amt" min="1" step="0.01" inputmode="decimal" required value="${esc(c.amount)}"></label>
       <label>Site, customer or project <span class="opt">optional</span><input id="f_site" maxlength="120" placeholder="e.g. Patil residence, Vidyanagar" value="${esc(c.site_ref || '')}"></label>
@@ -1052,20 +1062,36 @@ function claimForm(existing) {
       <div class="acts"><button type="button" class="ghost" data-close>Cancel</button><button class="primary" id="cfSave">${existing ? (resub ? 'Resubmit' : 'Save changes') : 'Submit claim'}</button></div>
     </form>`, () => {
     const fDate = $('#f_date'), fCat = $('#f_cat'), fKm = $('#f_km'), fAmt = $('#f_amt'), fSite = $('#f_site'), fDesc = $('#f_desc'), fFiles = $('#f_files');
+    const units=$('#units'), allowance=()=>catOf(fCat.value)?.allowance;
+    const fixedRate=()=>+(existing && c.category===fCat.value && c.allowance_rate!=null ? c.allowance_rate :
+      allowance()==='food'? S.settings.rate_food_day : S.settings.rate_stay_night) || 0;
     const sync = () => {
       const pk = catOf(fCat.value)?.perKm;
       const other=fCat.value==='Other';
       $('#descLabel').textContent=other?'Specify the other expense (required)':'What was it for?';
       fDesc.placeholder=other?'Name the expense and explain its purpose':fCat.value==='Daily Allowance – Food'?'Meal, location and purpose of travel':fCat.value==='Daily Allowance – Stay'?'Hotel, location and dates of stay':fCat.value.startsWith('Travel')?'Route and purpose of travel':'Briefly describe the expense';
       fKm.disabled=!pk;
-      $('#kmRow').hidden = !pk; fKm.required = !!pk; fAmt.readOnly = !!pk;
+      $('#kmRow').hidden = !pk; fKm.required = !!pk; fAmt.readOnly = !!pk || !!allowance();
+      const kind=allowance(), food=kind==='food';
+      $('#allowanceRow').hidden=!kind;
+      units.disabled=!kind; units.required=!!kind;
+      $('#cfSave').disabled=!!kind && !fixedRate();
+      if (kind) {
+        const r=fixedRate(), n=+units.value;
+        $('#unitsTitle').textContent=food?'Number of days':'Number of nights';
+        $('#unitHint').textContent=r?inr(r)+(food?' per day':' per night'):'Rate not set. Ask the admin to save this rate under Team.';
+        fAmt.value=r && Number.isInteger(n) && n>0 ? (Math.round(r*100)*n/100).toFixed(2):'';
+      }
       if (pk) {
         const r = rate(pk);
         $('#kmHint').textContent = r ? `${inr(r)} per km, set by the admin. The amount is worked out for you.` : 'No rate set yet. Ask the admin to set it on the Team page.';
         const km = +fKm.value; fAmt.value = km > 0 && r ? Math.round(km * r * 100) / 100 : '';
       }
     };
-    fCat.onchange = () => { if(fAmt.readOnly || catOf(fCat.value)?.perKm) fAmt.value=''; sync(); }; fKm.oninput = sync; sync();
+    fCat.onchange = () => { if(fAmt.readOnly || catOf(fCat.value)?.perKm || allowance()) fAmt.value='';
+      units.value=c.category===fCat.value?(c.allowance_units??1):1; sync(); };
+    fKm.oninput = sync; units.oninput=sync; sync();
+    if(!S.demo) S.api.settings().then(st=>{if(units.isConnected){S.settings=st;sync();}}).catch(()=>{});
     const drawRc = () => {
       $('#rcList').innerHTML = [
         ...keep.map((p, i) => `<span class="rc-item"><span>Bill ${i + 1}${/\.pdf$/i.test(p) ? ' (PDF)' : ''}</span><button type="button" data-k="${i}" aria-label="Remove bill">×</button></span>`),
@@ -1084,6 +1110,7 @@ function claimForm(existing) {
       const btn = $('#cfSave');
       busy(btn, async () => {
         const pk = catOf(fCat.value)?.perKm;
+        if(allowance() && (!fixedRate() || !Number.isInteger(+units.value) || +units.value<1)) throw new Error('Check the number of days or nights and the allowance rate.');
         const amount = Math.round(+fAmt.value * 100) / 100;
         if (pk && !(+fKm.value > 0)) throw new Error('Enter the distance in km');
         if (!(amount > 0)) throw new Error(pk ? 'The mileage rate is not set yet. Ask the admin.' : 'Enter the amount');
@@ -1098,7 +1125,7 @@ function claimForm(existing) {
           paths.push(await S.api.upload(file));
         }
         btn.textContent = 'Saving…';
-        const data = { expense_date: fDate.value, category: fCat.value, amount, description: fDesc.value.trim(), site_ref: fSite.value.trim() || null, km: pk ? +fKm.value : null, receipts: [...keep, ...paths] };
+        const data = { expense_date: fDate.value, category: fCat.value, amount, description: fDesc.value.trim(), site_ref: fSite.value.trim() || null, km: pk ? +fKm.value : null, allowance_units: allowance()?+units.value:null, allowance_rate: allowance()?fixedRate():null, receipts: [...keep, ...paths] };
         let saved;
         if (existing) { saved = await S.api.update(existing.id, { ...data, status: 'submitted' }); S.api.removeReceipts(removed).catch(() => {}); }
         else saved = await S.api.create(data);
@@ -1130,6 +1157,7 @@ async function openClaim(id) {
       ${mine ? '' : `<dt>Employee</dt><dd>${esc(personName(c.employee_id))}</dd>`}
       <dt>For</dt><dd>${esc(c.description)}</dd>
       ${c.site_ref ? `<dt>Site / customer</dt><dd>${esc(c.site_ref)}</dd>` : ''}
+      ${c.allowance_units ? `<dt>Allowance</dt><dd>${esc(c.allowance_units)} ${catOf(c.category)?.allowance==='food'?'day(s)':'night(s)'} × ${inr(c.allowance_rate)}</dd>` : ''}
       ${c.km ? `<dt>Distance</dt><dd>${esc(c.km)} km</dd>` : ''}
       ${c.manager_note ? `<dt>${c.status === 'rejected' ? 'Reason' : 'Note'}</dt><dd>${esc(c.manager_note)}</dd>` : ''}
       ${c.status === 'paid' ? `<dt>Paid</dt><dd>${fmtDay(c.paid_at)}${c.payment_mode ? ' · ' + esc(c.payment_mode) : ''}${c.payment_ref ? ' · ' + esc(c.payment_ref) : ''}</dd>` : ''}
