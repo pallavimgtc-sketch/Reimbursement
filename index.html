@@ -238,7 +238,8 @@ const CONFIG = {
   COMPANY: 'Malani Granite & Tiles',
   CLAIM_PREFIX: 'MGT-',
   CATEGORIES: [
-    { name: 'Daily allowance' },
+    { name: 'Daily Allowance – Food' },
+    { name: 'Daily Allowance – Stay' },
     { name: 'Travel – Fuel' },
     { name: 'Travel – 2-wheeler', perKm: '2w' },
     { name: 'Travel – 4-wheeler', perKm: '4w' },
@@ -1055,7 +1056,7 @@ function claimForm(existing) {
       const pk = catOf(fCat.value)?.perKm;
       const other=fCat.value==='Other';
       $('#descLabel').textContent=other?'Specify the other expense (required)':'What was it for?';
-      fDesc.placeholder=other?'Name the expense and explain its purpose':fCat.value==='Daily allowance'?'Location and purpose of the day’s visit':fCat.value.startsWith('Travel')?'Route and purpose of travel':'Briefly describe the expense';
+      fDesc.placeholder=other?'Name the expense and explain its purpose':fCat.value==='Daily Allowance – Food'?'Meal, location and purpose of travel':fCat.value==='Daily Allowance – Stay'?'Hotel, location and dates of stay':fCat.value.startsWith('Travel')?'Route and purpose of travel':'Briefly describe the expense';
       fKm.disabled=!pk;
       $('#kmRow').hidden = !pk; fKm.required = !!pk; fAmt.readOnly = !!pk;
       if (pk) {
