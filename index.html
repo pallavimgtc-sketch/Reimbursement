@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141210">
+<title>Malani Reimbursements</title>
+<meta name="claude:search" content="A staff expense reimbursement app: employees submit claims with bill photos, managers approve or reject them, and accounts records the payment. Stone and black layout with brick-red accents, status chips, a payments queue grouped by person, monthly reports and team access controls. Also known as an expense claims portal or reimbursement tracker, built on Supabase with a demo mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Planning-office palette: stone ground, black ink, brick accent, white panels */
+:root{--bg:#e7e4df;--panel:#fff;--ink:#141210;--mute:#6b655d;--line:#d9d4cc;--acc:#c8371e;--soft:#f2efea;--top:#141210;--top-ink:#f3efe8;--sb:#f6e7bf;--sf:#7a5a0c;--ab:#dbe7f3;--af:#1d4a74;--pb:#dcecdc;--pf:#24603a;--rb:#f7dcd5;--rf:#a32a14;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171513;--panel:#221f1c;--ink:#efebe5;--mute:#a39b90;--line:#3a352f;--acc:#ec5a3f;--soft:#2b2723;--top:#0d0c0b;--sb:#3d3214;--sf:#f0d48a;--ab:#16304a;--af:#a9cbef;--pb:#173622;--pf:#9fdcae;--rb:#45190f;--rf:#ffab98;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#171513;--panel:#221f1c;--ink:#efebe5;--mute:#a39b90;--line:#3a352f;--acc:#ec5a3f;--soft:#2b2723;--top:#0d0c0b;--sb:#3d3214;--sf:#f0d48a;--ab:#16304a;--af:#a9cbef;--pb:#173622;--pf:#9fdcae;--rb:#45190f;--rf:#ffab98;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:21px;line-height:1.2;margin:0 0 12px;font-weight:700}
+h3{font-size:15px;margin:22px 0 8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+pre,.scroll{overflow-x:auto}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+.mute{color:var(--mute)}.small{font-size:13.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+button{cursor:pointer;border:0;border-radius:10px;padding:11px 18px;min-height:44px;font-weight:600;background:var(--soft);transition:filter .15s}
+button:hover:not(:disabled){filter:brightness(.96)}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--acc);color:#fff}
+.ghost{background:transparent;border:1.5px solid var(--line)}
+.danger{background:transparent;border:1.5px solid var(--acc);color:var(--acc)}
+.link{background:transparent;color:var(--acc);padding:6px 8px;min-height:36px;font-weight:600}
+.wide{width:100%}
+input,select,textarea{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);min-height:46px}
+input[readonly]{background:var(--soft)}
+textarea{resize:vertical}
+label{display:grid;gap:6px;font-weight:600;font-size:14px}
+.opt{font-weight:400;color:var(--mute)}
+.top{background:var(--top);color:var(--top-ink);position:sticky;top:0;z-index:5}
+.top-in{display:flex;align-items:center;gap:20px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;flex:none;color:inherit;text-decoration:none}
+.mark{width:36px;height:36px;display:grid;place-items:center;background:var(--acc);color:#fff;font-weight:800;border-radius:8px;font-size:20px}
+.brand b{display:block;font-size:17px;line-height:1.05}.brand small{display:block;color:#a8a197;font-size:12.5px}
+#nav{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+#nav a{color:#cfc8bd;text-decoration:none;padding:10px 14px;border-radius:8px;white-space:nowrap;font-weight:600;font-size:15px;display:flex;gap:7px;align-items:center;flex:none}
+#nav a.on{background:#2b2723;color:#fff;box-shadow:inset 0 -3px var(--acc)}
+.badge{font-style:normal;background:var(--acc);color:#fff;border-radius:99px;font-size:12px;line-height:1.5;padding:0 7px;min-width:20px;text-align:center}
+#meBtn{background:transparent;color:var(--top-ink);display:flex;gap:9px;align-items:center;padding:6px 8px}
+.av{width:34px;height:34px;border-radius:50%;background:#3a3530;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.nm{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){.top-in{flex-wrap:wrap;gap:0 12px;padding-top:6px}.brand{order:1}.me{order:2;margin-left:auto}#nav{order:3;flex-basis:100%;padding-bottom:6px}.nm{display:none}}
+.demo{background:var(--acc);color:#fff;font-size:14px;font-weight:600}
+.demo .wrap{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.demo label{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px}
+.demo select{width:auto;min-height:36px;padding:4px 8px;background:#fff;color:#141210;border:0;font-size:14px}
+.demo button{min-height:36px;padding:4px 12px;background:rgba(255,255,255,.2);color:#fff;margin-left:auto}
+</style>
+<header class="top" id="top" hidden>
+  <div class="wrap top-in">
+    <a class="brand" href="#"><span class="mark">M</span><span><b>Malani</b><small>Reimbursements</small></span></a>
+    <nav id="nav" aria-label="Sections"></nav>
+    <div class="me"><button id="meBtn" type="button" aria-label="Your profile"></button></div>
+  </div>
+</header>
+<div class="demo" id="demoBar" hidden><div class="wrap"><span>Demo with sample data. Nothing is saved.</span><label>View as <select id="demoAs"></select></label><button id="exitDemo" type="button">Exit demo</button></div></div>
+
+<style>
+main{padding:28px 0 80px;min-height:70vh}
+.loading{color:var(--mute);padding:40px 0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.sub{color:var(--mute);margin:6px 0 0;max-width:62ch}
+.big{font-size:17px;padding:13px 22px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--panel);border-radius:14px;padding:16px 18px}
+.stat span{display:block;font-size:13.5px;color:var(--mute);font-weight:600}
+.stat b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat small{color:var(--mute);font-size:13px}
+.stat.hot b{color:var(--acc)}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+.chips button{background:var(--panel);border:1.5px solid var(--line);white-space:nowrap;font-size:14px;min-height:40px;padding:8px 14px;border-radius:99px;flex:none}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 140px 120px 160px;gap:14px;align-items:center;width:100%;text-align:left;background:var(--panel);padding:14px 18px;border-radius:12px;font-weight:400}
+.row:hover{box-shadow:0 0 0 1.5px var(--line);filter:none}
+.row b{display:block;font-weight:700}
+.row small{display:block;color:var(--mute);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-m{font-size:14.5px}
+.r-a{font-weight:700;font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+.r-a small{text-align:right}
+.chip{justify-self:end;font-size:13px;font-weight:700;padding:5px 11px;border-radius:99px;white-space:nowrap;display:inline-block}
+.s-submitted{background:var(--sb);color:var(--sf)}.s-approved{background:var(--ab);color:var(--af)}.s-paid{background:var(--pb);color:var(--pf)}.s-rejected{background:var(--rb);color:var(--rf)}
+@media(max-width:760px){.row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:13px 14px}.r-l{grid-row:1;grid-column:1}.r-m{grid-row:2;grid-column:1;font-size:13.5px;color:var(--mute)}.r-m small{display:none}.r-a{grid-row:1;grid-column:2}.chip{grid-row:2;grid-column:2}}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.qa{display:flex;align-items:center}
+.qa button{height:100%;background:var(--panel);color:var(--af);border:1.5px solid var(--ab)}
+.qa .mute{max-width:180px;padding:0 8px}
+@media(max-width:760px){.arow{grid-template-columns:minmax(0,1fr)}.qa button{width:100%}}
+.empty{background:var(--panel);border-radius:14px;padding:40px 20px;text-align:center;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.panel{background:var(--panel);border-radius:14px;padding:20px;margin-bottom:16px}
+.panel.warn{box-shadow:inset 4px 0 var(--acc)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.two .panel{margin-bottom:0}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tbody tr[data-id]{cursor:pointer}
+.tbl tbody tr[data-id]:hover{background:var(--soft)}
+.tbl input,.tbl select{min-height:40px;padding:7px 10px;font-size:15px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 96px;gap:12px;align-items:center;font-size:14.5px}
+.bar .t{background:var(--soft);border-radius:4px;height:14px}
+.bar i{display:block;height:14px;background:var(--acc);border-radius:4px}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 90px}.bar .t{grid-column:1/-1;grid-row:2}}
+.grp{background:var(--panel);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.grp header{display:flex;align-items:center;gap:14px;padding:16px 18px;flex-wrap:wrap}
+.grp header div{flex:1 1 200px}
+.grp header small{display:block;color:var(--mute);font-size:13.5px}
+.tot{font-size:22px;font-variant-numeric:tabular-nums}
+.grp ul{list-style:none;margin:0;padding:0 18px 10px}
+.grp li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.grp li label{display:flex;flex-direction:row;gap:10px;align-items:center;font-weight:400;font-size:14.5px}
+input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;flex:none;accent-color:var(--acc)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.prow small{display:block;color:var(--mute);font-size:13.5px}
+@media(max-width:600px){.prow{grid-template-columns:minmax(0,1fr)}}
+.tog{display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:500}
+.inline{display:flex;flex-direction:row;align-items:center;gap:10px}
+.inline input{width:auto}
+.roles dt{font-weight:700;color:var(--ink)}
+</style>
+<main class="wrap" id="view"><p class="loading">Loading…</p></main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:var(--panel);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,18,16,.55)}
+.dlg-in{padding:22px clamp(16px,4vw,28px) 24px}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.dh h2{margin:2px 0 0}
+.x{background:transparent;font-size:28px;line-height:1;padding:4px 10px;min-height:40px;flex:none}
+.form{display:grid;gap:14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.g2{grid-template-columns:minmax(0,1fr)}}
+.acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.hint{color:var(--mute);font-size:13.5px;margin:0;align-self:end}
+.err{color:var(--rf);background:var(--rb);padding:10px 12px;border-radius:10px;font-weight:600;margin:0}
+.info{background:var(--ab);color:var(--af);padding:10px 12px;border-radius:10px;margin:0 0 14px;font-weight:500}
+.note{padding:10px 12px;border-radius:10px;background:var(--rb);color:var(--rf);margin:0 0 12px}
+.rc{display:grid;gap:8px}.lbl{font-weight:600;font-size:14px}
+.rc-list{display:flex;flex-wrap:wrap;gap:8px}
+.rc-item{display:flex;align-items:center;gap:4px;background:var(--soft);border-radius:8px;padding:4px 4px 4px 10px;font-size:13.5px;max-width:100%}
+.rc-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-item button{min-height:32px;padding:2px 9px;background:transparent;font-size:18px;line-height:1}
+.upl{display:flex;justify-content:center;align-items:center;border:1.5px dashed var(--line);border-radius:10px;padding:12px;min-height:50px;cursor:pointer;color:var(--acc)}
+.d-amt{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.d-amt b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 14px;margin:0}
+.dl dt{color:var(--mute);font-size:14px}.dl dd{margin:0;overflow-wrap:anywhere}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.th{display:grid;place-items:center;aspect-ratio:3/4;background:var(--soft);border-radius:10px;overflow:hidden;color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;text-align:center;padding:4px}
+.th img{width:100%;height:100%;object-fit:cover}
+.tl{list-style:none;margin:0;display:grid;gap:10px;border-left:2px solid var(--line);padding:0 0 0 16px}
+.tl li{position:relative}
+.tl li::before{content:"";position:absolute;left:-22px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.tl small{color:var(--mute)}.tl span{display:block;font-size:14px}
+.review{background:var(--soft);border-radius:12px;padding:16px;display:grid;gap:12px;margin-top:20px}
+.pay-sum{font-size:17px;margin:0 0 14px}.pay-sum b{font-size:26px}
+#ask{width:min(420px,calc(100vw - 24px));padding:22px}
+#ask p{margin:0 0 10px;font-size:17px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{background:var(--acc);color:#fff}
+</style>
+<dialog id="dlg" aria-label="Details"></dialog>
+<dialog id="ask" aria-label="Confirm"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<style>
+/* Sign-in and setup screens: a tile grid behind the left side */
+.auth{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,56px);align-items:center;min-height:calc(100vh - 120px);padding:12px 0}
+.art{position:relative;padding:clamp(8px,2vw,24px) 0}
+.art::before{content:"";position:absolute;inset:-40px -2000px -40px -2000px;z-index:-1;background-image:linear-gradient(var(--line) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--line) 1.5px,transparent 1.5px);background-size:56px 56px;-webkit-mask-image:linear-gradient(90deg,transparent 30%,#000 48%,#000 52%,transparent 70%);mask-image:linear-gradient(90deg,transparent 30%,#000 48%,#000 52%,transparent 70%);opacity:.8}
+.auth h1{font-size:clamp(34px,5.5vw,52px)}
+.co{font-weight:700;color:var(--acc);margin:0 0 10px}
+.lead{font-size:18px;color:var(--mute);max-width:46ch;margin:14px 0 0}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:28px}
+.step{background:var(--panel);border-radius:14px;padding:16px;display:grid;gap:4px;align-content:start}
+.step .n{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;margin-bottom:6px}
+.step:last-child .n{background:var(--acc);color:#fff}
+.step p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.step .chip{justify-self:start}
+.steps{margin:22px 0 0;padding-left:22px;display:grid;gap:8px;max-width:52ch}
+.card{background:var(--panel);border-radius:18px;padding:clamp(20px,4vw,32px)}
+.narrow{max-width:560px;margin:40px auto}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:18px}
+.seg button{background:transparent}.seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.or{display:flex;align-items:center;gap:12px;color:var(--mute);margin:18px 0 12px;font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+@media(max-width:860px){.auth{grid-template-columns:minmax(0,1fr);min-height:0}.flow{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:auto minmax(0,1fr);column-gap:12px}.step .n{grid-row:span 3;margin:0}}
+</style>
+
+<!-- Supabase client library (loads from a CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0"></script>
+<script>
+(() => {
+'use strict';
+
+/* ======================================================================
+   SETTINGS: fill in SUPABASE_URL and SUPABASE_ANON_KEY before you host
+   this file, so staff never see the setup screen.
+   Use the anon / publishable key only. Never the service_role key.
+   ====================================================================== */
+const CONFIG = {
+  SUPABASE_URL: 'https://kgdfrniuyjrrvsbqfwim.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_W1AEDBxOSnZiZovMpi3klg_p9Uwy121',
+  COMPANY: 'Malani Granite & Tiles',
+  CLAIM_PREFIX: 'MGT-',
+  CATEGORIES: [
+    { name: 'Fuel' },
+    { name: 'Own vehicle – two-wheeler', perKm: '2w' },
+    { name: 'Own vehicle – four-wheeler', perKm: '4w' },
+    { name: 'Bus, train, auto or cab' },
+    { name: 'Site visit expenses' },
+    { name: 'Client meeting & food' },
+    { name: 'Lodging' },
+    { name: 'Courier & samples' },
+    { name: 'Loading, unloading & porter' },
+    { name: 'Tools & small purchases' },
+    { name: 'Mobile & internet' },
+    { name: 'Other' }
+  ],
+  PAYMENT_MODES: ['Bank transfer (NEFT/IMPS)', 'UPI', 'Cash', 'Cheque'],
+  MAX_RECEIPTS: 5
+};
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = n => { n = +n || 0; return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+const pad = n => String(n).padStart(2, '0');
+const localISO = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => localISO(new Date());
+const thisMonth = () => today().slice(0, 7);
+const parseDay = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+const fmtDate = s => s ? parseDay(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const fmtDay = ts => ts ? new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const fmtTs = ts => ts ? new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+const localDate = ts => localISO(new Date(ts));
+const localMonth = ts => ts ? localDate(ts).slice(0, 7) : '';
+const noonISO = s => { const d = parseDay(s); d.setHours(12); return d.toISOString(); };
+const monthRange = ym => { const [y, m] = ym.split('-').map(Number); return [ym + '-01', ym + '-' + pad(new Date(y, m, 0).getDate())]; };
+const monthLabel = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); };
+const claimNo = id => CONFIG.CLAIM_PREFIX + String(id).padStart(5, '0');
+const initials = s => (String(s || '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const paidAmt = r => +(r.approved_amount ?? r.amount);
+const sumAmt = rs => rs.reduce((a, r) => a + +r.amount, 0);
+const sumAp = rs => rs.reduce((a, r) => a + paidAmt(r), 0);
+const loading = () => '<p class="loading">Loading…</p>';
+const empty = (t, s) => `<div class="empty"><b>${esc(t)}</b>${esc(s)}</div>`;
+const stat = (label, val, small, hot) => `<div class="stat${hot ? ' hot' : ''}"><span>${esc(label)}</span><b>${esc(val)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
+
+const STATUS = { submitted: 'Awaiting approval', approved: 'Approved · to pay', rejected: 'Rejected', paid: 'Paid' };
+const HISTORY = { submitted: 'Submitted', approved: 'Approved', rejected: 'Rejected', paid: 'Paid' };
+const statusLabel = s => esc(STATUS[s] || s);
+const ROLES = ['employee', 'manager', 'accounts', 'admin'];
+const ROLE_LABEL = { employee: 'Employee', manager: 'Manager', accounts: 'Accounts', admin: 'Admin' };
+const STAFF = ['manager', 'accounts', 'admin'];
+const TABS = [
+  { id: 'mine', label: 'My claims', roles: ROLES },
+  { id: 'approvals', label: 'Approvals', roles: ['manager', 'admin'] },
+  { id: 'payments', label: 'Payments', roles: ['accounts', 'admin'] },
+  { id: 'reports', label: 'Reports', roles: STAFF },
+  { id: 'team', label: 'Team', roles: ['admin'] }
+];
+
+const S = { api: null, demo: false, me: null, people: new Map(), settings: { rate_two_wheeler: 0, rate_four_wheeler: 0 }, view: '', filter: 'all', month: '' };
+const personName = id => { const p = S.people.get(id); return p ? (p.full_name || p.email || '—') : '—'; };
+const rate = pk => +(pk === '2w' ? S.settings.rate_two_wheeler : S.settings.rate_four_wheeler) || 0;
+const catOf = name => CONFIG.CATEGORIES.find(k => k.name === name);
+
+function niceErr(e) {
+  const m = (e && (e.message || e.error_description)) || String(e);
+  if (/Invalid login credentials/i.test(m)) return 'Wrong email or password.';
+  if (/Email not confirmed/i.test(m)) return 'Please confirm your email first. Check your inbox for the link.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Could not reach the server. Check your internet connection and the Supabase project URL.';
+  if (/already registered/i.test(m)) return 'An account with this email already exists. Try signing in.';
+  if (/Email address not authorized/i.test(m)) return 'Supabase could not send the email. The admin needs to set up custom SMTP or turn off email confirmation in Supabase.';
+  if (/rate limit/i.test(m)) return 'Too many emails were sent in the last hour. Try again later.';
+  if (/JSON object requested|PGRST116|0 rows/i.test(m)) return 'You do not have permission to do that, or the claim has changed. Refresh and try again.';
+  if (/row-level security/i.test(m)) return 'You do not have permission to do that.';
+  if (/Password should be at least/i.test(m)) return 'Password must be at least 6 characters.';
+  if (/Invalid API key|No API key/i.test(m)) return 'The Supabase key is not valid. Check the anon key in the settings.';
+  return m;
+}
+
+function toast(msg, bad) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = 'toast'; }, 3400);
+}
+
+/* Runs fn with the button showing a busy state; shows any error next to it. */
+async function busy(btn, fn) {
+  const box = btn && (btn.closest('form, dialog, section, .card') || document);
+  const errEl = box && box.querySelector('.err');
+  if (errEl) errEl.hidden = true;
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Please wait…'; }
+  try { return await fn(); }
+  catch (e) {
+    console.error(e);
+    if (errEl) { errEl.textContent = niceErr(e); errEl.hidden = false; } else toast(niceErr(e), true);
+  } finally {
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+async function safe(fn) { try { return await fn(); } catch (e) { console.error(e); toast(niceErr(e), true); return null; } }
+
+function openDialog(html, mount) {
+  const d = $('#dlg'); d.innerHTML = '<div class="dlg-in">' + html + '</div>';
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+  if (mount) mount(d);
+  return d;
+}
+function closeDialog() { const d = $('#dlg'); if (d.open) d.close(); }
+$('#dlg').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeDialog(); });
+
+function ask(msg, okLabel, danger) {
+  return new Promise(res => {
+    const d = $('#ask');
+    d.innerHTML = `<p>${esc(msg)}</p><div class="acts"><button type="button" class="ghost" value="no">Cancel</button><button type="button" class="${danger ? 'danger' : 'primary'}" value="yes">${esc(okLabel || 'Yes')}</button></div>`;
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    d.querySelectorAll('button').forEach(b => { b.onclick = () => { d.close(); fin(b.value === 'yes'); }; });
+    d.onclose = () => fin(false);
+    d.showModal();
+  });
+}
+
+/* Shrink big phone photos before upload. */
+async function shrink(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 900 * 1024 || !window.createImageBitmap) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82));
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch (e) { return file; }
+}
+
+/* ---------------- saved connection details ---------------- */
+const CFG_KEY = 'malani_reimb_cfg';
+function cfgFromStorage() { try { return JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { return null; } }
+function getCfg() {
+  if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) return { url: CONFIG.SUPABASE_URL, key: CONFIG.SUPABASE_ANON_KEY };
+  const c = cfgFromStorage(); return c && c.url && c.key ? c : null;
+}
+function saveCfg(c) { try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); return true; } catch (e) { return false; } }
+function clearCfg() { try { localStorage.removeItem(CFG_KEY); } catch (e) { /* ignore */ } }
+function isSecretKey(k) {
+  if (/^sb_secret_/.test(k)) return true;
+  try { return /service_role/.test(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return false; }
+}
+
+/* ======================================================================
+   DATA: Supabase backend
+   ====================================================================== */
+async function run(p) { const { data, error } = await p; if (error) throw error; return data; }
+const here = () => location.origin + location.pathname;
+
+const Sb = {
+  c: null,
+  init(url, key) { this.c = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); },
+  async session() { const { data } = await this.c.auth.getSession(); return data.session; },
+  onAuth(cb) { this.c.auth.onAuthStateChange(cb); },
+  async signIn(email, password) { await run(this.c.auth.signInWithPassword({ email, password })); },
+  async signUp(o) {
+    const d = await run(this.c.auth.signUp({ email: o.email, password: o.password, options: { data: { full_name: o.name, phone: o.phone }, emailRedirectTo: here() } }));
+    return !!d.session;
+  },
+  async signOut() { await this.c.auth.signOut(); },
+  async resetPassword(email) { await run(this.c.auth.resetPasswordForEmail(email, { redirectTo: here() })); },
+  async setPassword(password) { await run(this.c.auth.updateUser({ password })); },
+  async me() { const s = await this.session(); if (!s) return null; return run(this.c.from('profiles').select('*').eq('id', s.user.id).maybeSingle()); },
+  async updateMe(f) { return run(this.c.from('profiles').update(f).eq('id', S.me.id).select().single()); },
+  async people() { return run(this.c.from('profiles').select('*').order('full_name')); },
+  async updateProfile(id, f) { return run(this.c.from('profiles').update(f).eq('id', id).select().single()); },
+  async settings() { return (await run(this.c.from('settings').select('*').eq('id', 1).maybeSingle())) || { rate_two_wheeler: 0, rate_four_wheeler: 0 }; },
+  async updateSettings(f) { return run(this.c.from('settings').update({ ...f, updated_at: new Date().toISOString() }).eq('id', 1).select().single()); },
+  async claims(o = {}) {
+    let q = this.c.from('claims').select('*');
+    if (o.mine) q = q.eq('employee_id', S.me.id);
+    if (o.status) q = Array.isArray(o.status) ? q.in('status', o.status) : q.eq('status', o.status);
+    if (o.from) q = q.gte('expense_date', o.from);
+    if (o.to) q = q.lte('expense_date', o.to);
+    if (o.paidFrom) q = q.gte('paid_at', o.paidFrom);
+    const asc = !!o.asc;
+    return run(q.order('expense_date', { ascending: asc }).order('id', { ascending: asc }).limit(o.limit || 1000));
+  },
+  async claim(id) { return run(this.c.from('claims').select('*').eq('id', id).single()); },
+  async count(status) { const { count, error } = await this.c.from('claims').select('id', { count: 'exact', head: true }).eq('status', status); if (error) throw error; return count || 0; },
+  async create(d) { return run(this.c.from('claims').insert(d).select().single()); },
+  async update(id, p) { return run(this.c.from('claims').update(p).eq('id', id).select().single()); },
+  async remove(id) { const { error, count } = await this.c.from('claims').delete({ count: 'exact' }).eq('id', id); if (error) throw error; if (!count) throw new Error('This claim can no longer be deleted.'); },
+  async upload(file) {
+    const ext = ((file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg');
+    const path = `${S.me.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    await run(this.c.storage.from('receipts').upload(path, file, { contentType: file.type || undefined, upsert: false }));
+    return path;
+  },
+  async receiptUrl(p) { return (await run(this.c.storage.from('receipts').createSignedUrl(p, 3600))).signedUrl; },
+  async removeReceipts(ps) { if (ps && ps.length) await this.c.storage.from('receipts').remove(ps); },
+  async history(id) { return run(this.c.from('claim_history').select('*').eq('claim_id', id).order('created_at')); }
+};
+
+/* Same workflow rules as the database (used by the demo). */
+function applyChange(old, patch, me, role) {
+  const now = new Date().toISOString();
+  const n = { ...old, ...patch, id: old.id, employee_id: old.employee_id, created_at: old.created_at, updated_at: now };
+  const clearReview = { approved_amount: null, manager_note: null, reviewed_by: null, reviewed_at: null, paid_by: null, paid_at: null, payment_mode: null, payment_ref: null };
+  if (n.status === 'submitted' && ['submitted', 'rejected'].includes(old.status) && old.employee_id === me) return Object.assign(n, clearReview);
+  ['expense_date', 'category', 'description', 'site_ref', 'km', 'amount', 'receipts'].forEach(k => { n[k] = old[k]; });
+  if (old.status === 'submitted' && ['approved', 'rejected'].includes(n.status)) {
+    if (!['manager', 'admin'].includes(role)) throw new Error('Only a manager or admin can approve or reject claims');
+    if (old.employee_id === me && role !== 'admin') throw new Error('You cannot approve your own claim');
+    if (n.status === 'approved') {
+      n.approved_amount = n.approved_amount ?? old.amount;
+      if (!(+n.approved_amount > 0 && +n.approved_amount <= +old.amount)) throw new Error('Approved amount must be more than 0 and not more than the claimed amount');
+    } else {
+      if (!String(n.manager_note || '').trim()) throw new Error('Please give a reason for rejecting');
+      n.approved_amount = null;
+    }
+    return Object.assign(n, { reviewed_by: me, reviewed_at: now, paid_by: null, paid_at: null, payment_mode: null, payment_ref: null });
+  }
+  if (['approved', 'rejected'].includes(old.status) && n.status === 'submitted' && ['manager', 'admin'].includes(role)) return Object.assign(n, { approved_amount: null, manager_note: null, reviewed_by: null, reviewed_at: null });
+  if (old.status === 'approved' && n.status === 'paid') {
+    if (!['accounts', 'admin'].includes(role)) throw new Error('Only accounts or admin can mark claims as paid');
+    return Object.assign(n, { approved_amount: old.approved_amount, manager_note: old.manager_note, reviewed_by: old.reviewed_by, reviewed_at: old.reviewed_at, paid_by: me, paid_at: n.paid_at || now });
+  }
+  if (old.status === n.status) throw new Error(`This claim is ${old.status} and can no longer be changed`);
+  throw new Error(`A claim cannot go from ${old.status} to ${n.status}`);
+}
+
+/* ======================================================================
+   DATA: demo backend (sample data, in memory only)
+   ====================================================================== */
+const Demo = {
+  init() {
+    const now = new Date();
+    const day = o => { const x = new Date(now); x.setDate(x.getDate() - o); return localISO(x); };
+    const ts = o => { const x = new Date(now); x.setDate(x.getDate() - o); x.setHours(17, 30, 0, 0); return x.toISOString(); };
+    this.P = [
+      { id: 'u6', full_name: 'Admin (you)', email: 'owner@example.com', phone: '', employee_code: '', department: 'Management', upi_id: '', role: 'admin', active: true },
+      { id: 'u4', full_name: 'Anil Hiremath', email: 'anil@example.com', phone: '', employee_code: 'M-002', department: 'Sales manager', upi_id: '', role: 'manager', active: true },
+      { id: 'u5', full_name: 'Deepa Joshi', email: 'deepa@example.com', phone: '', employee_code: 'A-001', department: 'Accounts', upi_id: '', role: 'accounts', active: true },
+      { id: 'u1', full_name: 'Ravi Kulkarni', email: 'ravi@example.com', phone: '', employee_code: 'S-014', department: 'Sales, Hubli showroom', upi_id: 'ravi@okbank', role: 'employee', active: true },
+      { id: 'u2', full_name: 'Sneha Patil', email: 'sneha@example.com', phone: '', employee_code: 'S-021', department: 'Site measurement', upi_id: '', role: 'employee', active: true },
+      { id: 'u3', full_name: 'Imran Shaikh', email: 'imran@example.com', phone: '', employee_code: 'D-007', department: 'Delivery', upi_id: 'imran@okbank', role: 'employee', active: true },
+      { id: 'u7', full_name: 'Kiran Desai', email: 'kiran@example.com', phone: '', employee_code: '', department: '', upi_id: '', role: 'employee', active: false }
+    ];
+    this.set = { rate_two_wheeler: 3.5, rate_four_wheeler: 9 };
+    const C = (id, e, o, category, description, amount, status, x = {}) => ({
+      id, employee_id: e, expense_date: day(o), category, description, amount, site_ref: x.site || null, km: x.km ?? null, receipts: [], status,
+      approved_amount: ['approved', 'paid'].includes(status) ? (x.ap ?? amount) : null, manager_note: x.note || null,
+      reviewed_by: status === 'submitted' ? null : 'u4', reviewed_at: status === 'submitted' ? null : ts(Math.max(o - 1, 0)),
+      paid_by: status === 'paid' ? 'u5' : null, paid_at: status === 'paid' ? ts(Math.max(o - 3, 0)) : null,
+      payment_mode: status === 'paid' ? 'UPI' : null, payment_ref: status === 'paid' ? 'Batch ' + (100 + id) : null,
+      created_at: ts(o), updated_at: ts(o)
+    });
+    this.C = [
+      C(1, 'u1', 1, 'Own vehicle – two-wheeler', 'Showroom to Gokul Road site and back', 63, 'submitted', { km: 18, site: 'Gokul Road villa' }),
+      C(2, 'u2', 1, 'Bus, train, auto or cab', 'Auto to Vidyanagar for floor measurement', 180, 'submitted', { site: 'Patil residence, Vidyanagar' }),
+      C(3, 'u3', 2, 'Loading, unloading & porter', 'Porter charges for granite slab delivery', 600, 'submitted', { site: 'Hotel project, Deshpande Nagar' }),
+      C(4, 'u1', 3, 'Client meeting & food', 'Tea and snacks with architect at showroom', 240, 'submitted'),
+      C(11, 'u4', 2, 'Client meeting & food', 'Lunch with builder about apartment flooring', 850, 'submitted', { site: 'Unkal apartments' }),
+      C(5, 'u2', 4, 'Courier & samples', 'Sent tile samples to Dharwad client', 150, 'approved', { site: 'Dharwad' }),
+      C(6, 'u3', 5, 'Fuel', 'Diesel top-up for delivery tempo', 2500, 'approved', { ap: 2200, note: 'Approved as per fuel log' }),
+      C(7, 'u1', 6, 'Lodging', 'Overnight stay for Belagavi dealer visit', 1400, 'approved', { site: 'Belagavi' }),
+      C(8, 'u2', 9, 'Site visit expenses', 'Measuring tape and chalk line', 320, 'paid'),
+      C(9, 'u3', 11, 'Own vehicle – four-wheeler', 'Gadag delivery follow-up', 1080, 'paid', { km: 120, site: 'Gadag' }),
+      C(10, 'u1', 12, 'Mobile & internet', 'Monthly data recharge', 299, 'rejected', { note: 'Covered by the company SIM plan' }),
+      C(12, 'u2', 20, 'Fuel', 'Fuel for Haveri site visit', 700, 'paid', { site: 'Haveri' })
+    ];
+    this.seq = 12; this.B = {}; this.H = [];
+    this.C.forEach(c => {
+      this.H.push({ claim_id: c.id, status: 'submitted', note: null, actor: c.employee_id, created_at: c.created_at });
+      if (c.reviewed_at) this.H.push({ claim_id: c.id, status: c.status === 'rejected' ? 'rejected' : 'approved', note: c.manager_note, actor: c.reviewed_by, created_at: c.reviewed_at });
+      if (c.paid_at) this.H.push({ claim_id: c.id, status: 'paid', note: c.payment_mode + ' · ' + c.payment_ref, actor: c.paid_by, created_at: c.paid_at });
+    });
+    this.cur = 'u6';
+  },
+  role() { return this.P.find(p => p.id === this.cur).role; },
+  copy(c) { return { ...c, receipts: [...c.receipts] }; },
+  async session() { return { user: { id: this.cur } }; },
+  onAuth() {}, async signOut() {},
+  async me() { const p = this.P.find(x => x.id === this.cur); return p ? { ...p } : null; },
+  async updateMe(f) { Object.assign(this.P.find(x => x.id === this.cur), f); return this.me(); },
+  async people() { return this.P.map(p => ({ ...p })); },
+  async updateProfile(id, f) { const p = this.P.find(x => x.id === id); Object.assign(p, f); return { ...p }; },
+  async settings() { return { ...this.set }; },
+  async updateSettings(f) { Object.assign(this.set, f); return { ...this.set }; },
+  async claims(o = {}) {
+    const staff = STAFF.includes(this.role());
+    const r = this.C.filter(c => (staff || c.employee_id === this.cur) && (!o.mine || c.employee_id === this.cur)
+      && (!o.status || (Array.isArray(o.status) ? o.status.includes(c.status) : c.status === o.status))
+      && (!o.from || c.expense_date >= o.from) && (!o.to || c.expense_date <= o.to) && (!o.paidFrom || (c.paid_at && c.paid_at >= o.paidFrom)));
+    r.sort((a, b) => ((a.expense_date < b.expense_date ? -1 : a.expense_date > b.expense_date ? 1 : a.id - b.id)) * (o.asc ? 1 : -1));
+    return r.map(c => this.copy(c));
+  },
+  async claim(id) { const c = this.C.find(x => x.id === id); if (!c) throw new Error('Claim not found'); return this.copy(c); },
+  async count(s) { return this.C.filter(c => c.status === s).length; },
+  async create(d) {
+    const now = new Date().toISOString();
+    const c = { ...d, id: ++this.seq, employee_id: this.cur, status: 'submitted', approved_amount: null, manager_note: null, reviewed_by: null, reviewed_at: null, paid_by: null, paid_at: null, payment_mode: null, payment_ref: null, created_at: now, updated_at: now };
+    this.C.push(c); this.log(c); return this.copy(c);
+  },
+  async update(id, p) {
+    const i = this.C.findIndex(c => c.id === id); if (i < 0) throw new Error('Claim not found');
+    const old = this.C[i], n = applyChange(old, p, this.cur, this.role());
+    this.C[i] = n; if (n.status !== old.status) this.log(n); return this.copy(n);
+  },
+  async remove(id) {
+    const c = this.C.find(x => x.id === id);
+    if (!c || c.employee_id !== this.cur || !['submitted', 'rejected'].includes(c.status)) throw new Error('This claim can no longer be deleted.');
+    this.C = this.C.filter(x => x !== c); this.H = this.H.filter(h => h.claim_id !== id);
+  },
+  async upload(f) { const p = `${this.cur}/${Date.now()}-${f.name}`; this.B[p] = URL.createObjectURL(f); return p; },
+  async receiptUrl(p) { if (!this.B[p]) throw new Error('missing'); return this.B[p]; },
+  async removeReceipts(ps) { (ps || []).forEach(p => { if (this.B[p]) URL.revokeObjectURL(this.B[p]); delete this.B[p]; }); },
+  async history(id) { return this.H.filter(h => h.claim_id === id).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)); },
+  log(c) {
+    const note = c.status === 'paid' ? [c.payment_mode, c.payment_ref].filter(Boolean).join(' · ') : ['approved', 'rejected'].includes(c.status) ? c.manager_note : null;
+    this.H.push({ claim_id: c.id, status: c.status, note, actor: this.cur, created_at: new Date().toISOString() });
+  }
+};
+
+/* ======================================================================
+   START-UP, SIGN-IN, SETUP
+   ====================================================================== */
+function hideShell() { $('#top').hidden = true; $('#nav').innerHTML = ''; closeDialog(); }
+
+async function boot() {
+  const cfg = getCfg();
+  if (!cfg) return showSetup();
+  if (!window.supabase || !window.supabase.createClient) {
+    hideShell();
+    $('#view').innerHTML = `<section class="card narrow"><h1>Could not load</h1><p class="lead">The Supabase library did not load. Check your internet connection and reload the page.</p></section>`;
+    return;
+  }
+  const recovery = /type=recovery/.test(location.hash);
+  try { Sb.init(cfg.url, cfg.key); } catch (e) { return showSetup('Those project details did not work: ' + niceErr(e)); }
+  S.api = Sb; S.demo = false;
+  let recoveryShown = false;
+  const showRecovery = () => { if (!recoveryShown) { recoveryShown = true; setTimeout(newPasswordDialog, 0); } };
+  Sb.onAuth(ev => {
+    if (S.demo) return;
+    if (ev === 'PASSWORD_RECOVERY') showRecovery();
+    if (ev === 'SIGNED_OUT' && S.me) { S.me = null; showAuth(); }
+  });
+  $('#view').innerHTML = loading();
+  try {
+    const s = await Sb.session();
+    if (!s) { showAuth(); if (recovery) showAuth('in', 'That reset link has expired. Ask for a new one.'); return; }
+    await enter();
+    if (recovery) showRecovery();
+  } catch (e) { showAuth('in', niceErr(e)); }
+}
+
+async function enter() {
+  const me = await S.api.me();
+  if (!me) throw new Error('You are signed in, but no profile was found. Make sure supabase_setup.sql has been run in Supabase.');
+  S.me = me;
+  if (!me.active) return showPending();
+  S.settings = await S.api.settings();
+  if (STAFF.includes(me.role)) { const ps = await S.api.people(); S.people = new Map(ps.map(p => [p.id, p])); }
+  else S.people = new Map([[me.id, me]]);
+  renderShell(); route();
+}
+
+function showAuth(mode, msg) {
+  hideShell();
+  const flow = [['Submit', 'Snap the bill and add the amount.', 'submitted'], ['Approve', 'Your manager checks it.', 'approved'], ['Paid', 'Accounts pays and records it.', 'paid']];
+  $('#view').innerHTML = `<section class="auth">
+    <div class="art"><p class="co">${esc(CONFIG.COMPANY)}</p><h1>Staff expense reimbursements</h1>
+      <p class="lead">Submit bills from your phone, get them approved, and see when the money has been paid.</p>
+      <div class="flow">${flow.map(([t, p, s], i) => `<div class="step"><span class="n">${i + 1}</span><b>${t}</b><p>${p}</p><span class="chip s-${s}">${STATUS[s]}</span></div>`).join('')}</div>
+    </div>
+    <div><div class="card" id="authCard">${authForm(mode || 'in', msg)}</div>
+      ${!CONFIG.SUPABASE_URL && cfgFromStorage() ? '<p style="text-align:center"><button type="button" class="link" id="chg">Connect a different Supabase project</button></p>' : ''}</div>
+  </section>`;
+  const card = $('#authCard');
+  card.onclick = e => { const m = e.target.closest('[data-m]'); if (m) card.innerHTML = authForm(m.dataset.m, ''); };
+  card.onsubmit = e => {
+    e.preventDefault();
+    const mode = e.target.dataset.mode, btn = $('#a_go');
+    busy(btn, async () => {
+      const email = $('#a_email').value.trim();
+      if (mode === 'in') { await S.api.signIn(email, $('#a_pw').value); await enter(); }
+      else if (mode === 'up') {
+        const ok = await S.api.signUp({ name: $('#a_name').value.trim(), phone: $('#a_phone').value.trim(), email, password: $('#a_pw').value });
+        if (ok) await enter(); else card.innerHTML = authForm('in', 'Account created. Open the confirmation email we sent you, then sign in here.');
+      } else { await S.api.resetPassword(email); card.innerHTML = authForm('in', 'If that email has an account, a reset link is on its way.'); }
+    });
+  };
+  const chg = $('#chg'); if (chg) chg.onclick = () => { clearCfg(); location.reload(); };
+}
+
+function authForm(mode, msg) {
+  const seg = `<div class="seg"><button type="button" data-m="in" class="${mode === 'in' ? 'on' : ''}">Sign in</button><button type="button" data-m="up" class="${mode === 'up' ? 'on' : ''}">Create account</button></div>`;
+  const info = msg ? `<p class="info">${esc(msg)}</p>` : '';
+  if (mode === 'forgot') return `<h2>Reset your password</h2>${info}<form class="form" data-mode="forgot"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><p class="err" hidden></p><button class="primary" id="a_go">Send reset link</button><button type="button" class="link" data-m="in">Back to sign in</button></form>`;
+  if (mode === 'up') return `${seg}${info}<form class="form" data-mode="up"><label>Full name<input id="a_name" required maxlength="80" autocomplete="name"></label><label>Mobile number <span class="opt">optional</span><input id="a_phone" type="tel" maxlength="20" autocomplete="tel"></label><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required minlength="6" autocomplete="new-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Create account</button><p class="hint">After you sign up, an admin gives you access.</p></form>`;
+  return `${seg}${info}<form class="form" data-mode="in"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required autocomplete="current-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign in</button><button type="button" class="link" data-m="forgot">Forgot password?</button></form>`;
+}
+
+function showPending() {
+  hideShell();
+  $('#view').innerHTML = `<section class="card narrow"><h1>Waiting for access</h1><p class="lead">Your account ${esc(S.me.email || '')} is ready. An admin at ${esc(CONFIG.COMPANY)} needs to give you access before you can submit claims.</p><p class="err" hidden></p><div class="acts" style="justify-content:flex-start;margin-top:20px"><button class="primary" id="re" type="button">Check again</button><button class="ghost" id="so2" type="button">Sign out</button></div></section>`;
+  $('#re').onclick = e => busy(e.currentTarget, () => enter());
+  $('#so2').onclick = async () => { if (S.demo) return exitDemo(); await S.api.signOut(); S.me = null; showAuth(); };
+}
+
+function showSetup(msg) {
+  hideShell();
+  $('#view').innerHTML = `<section class="auth">
+    <div class="art"><p class="co">${esc(CONFIG.COMPANY)}</p><h1>Connect your Supabase project</h1>
+      <p class="lead">Claims, bill photos and logins are kept in your own Supabase project. Set it up once, then connect this app to it.</p>
+      <ol class="steps"><li>In Supabase, open SQL Editor and run <b>supabase_setup.sql</b>.</li><li>Open Project Settings, then API Keys. Copy the <b>Project URL</b> and the <b>anon</b> (publishable) key.</li><li>Paste them here to try it, or put them in the CONFIG at the top of this file before you host it.</li></ol>
+    </div>
+    <div class="card"><h2>Project details</h2>${msg ? `<p class="info">${esc(msg)}</p>` : ''}
+      <form id="sf" class="form"><label>Project URL<input id="s_url" type="url" required placeholder="https://abcd1234.supabase.co" autocomplete="off"></label>
+        <label>Anon / publishable key<textarea id="s_key" rows="4" required placeholder="eyJhbGciOi… or sb_publishable_…" autocomplete="off"></textarea></label>
+        <p class="hint">Use the public anon key only. Never put the service_role or secret key in this app.</p>
+        <p class="err" hidden></p><button class="primary">Connect</button></form>
+      <div class="or">or</div><button type="button" class="ghost wide" id="demoBtn">Try the demo with sample data</button>
+    </div></section>`;
+  $('#sf').onsubmit = e => {
+    e.preventDefault();
+    const url = $('#s_url').value.trim().replace(/\/+$/, ''), key = $('#s_key').value.trim(), err = $('#sf .err');
+    const bad = m => { err.textContent = m; err.hidden = false; };
+    if (!/^https:\/\/[^\s/]+$/.test(url)) return bad('The URL should look like https://abcd1234.supabase.co');
+    if (isSecretKey(key)) return bad('That is the secret service_role key. Use the anon / publishable key instead.');
+    if (!saveCfg({ url, key })) return bad('This browser would not save the details. Put them in the CONFIG at the top of the file instead.');
+    location.reload();
+  };
+  $('#demoBtn').onclick = startDemo;
+}
+
+function newPasswordDialog() {
+  openDialog(`<div class="dh"><h2>Set a new password</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <form id="np" class="form"><label>New password<input type="password" id="np_pw" minlength="6" required autocomplete="new-password"></label><p class="err" hidden></p><div class="acts"><button class="primary" id="np_go">Save password</button></div></form>`, () => {
+    $('#np').onsubmit = e => { e.preventDefault(); busy($('#np_go'), async () => { await S.api.setPassword($('#np_pw').value); closeDialog(); toast('Password updated'); if (!S.me) await enter(); }); };
+  });
+}
+
+/* ---------------- demo mode ---------------- */
+function startDemo() {
+  S.demo = true; Demo.init(); S.api = Demo;
+  $('#demoBar').hidden = false;
+  $('#demoAs').innerHTML = Demo.P.filter(p => p.active).map(p => `<option value="${esc(p.id)}">${esc(p.full_name)} (${ROLE_LABEL[p.role]})</option>`).join('');
+  $('#demoAs').value = Demo.cur;
+  enter();
+}
+function exitDemo() { S.demo = false; S.me = null; $('#demoBar').hidden = true; boot(); }
+$('#demoAs').onchange = e => { Demo.cur = e.target.value; S.filter = 'all'; enter(); };
+$('#exitDemo').onclick = exitDemo;
+
+/* ======================================================================
+   APP SHELL AND ROUTING
+   ====================================================================== */
+function renderShell() {
+  $('#top').hidden = false;
+  $('#nav').innerHTML = TABS.filter(t => t.roles.includes(S.me.role)).map(t => `<a href="#${t.id}" data-tab="${t.id}">${t.label}<i class="badge" id="b-${t.id}" hidden></i></a>`).join('');
+  $('#meBtn').innerHTML = `<span class="av">${esc(initials(S.me.full_name || S.me.email))}</span><span class="nm">${esc(S.me.full_name || S.me.email)}</span>`;
+  refreshBadges();
+}
+$('#meBtn').onclick = () => profileDialog();
+
+function route() {
+  if (!S.me || !S.me.active) return;
+  const allowed = TABS.filter(t => t.roles.includes(S.me.role)).map(t => t.id);
+  let v = location.hash.slice(1);
+  if (!allowed.includes(v)) v = ['manager', 'admin'].includes(S.me.role) ? 'approvals' : S.me.role === 'accounts' ? 'payments' : 'mine';
+  S.view = v;
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.tab === v));
+  VIEWS[v]();
+}
+addEventListener('hashchange', route);
+const refresh = () => { route(); refreshBadges(); };
+
+async function refreshBadges() {
+  if (!S.me) return;
+  const set = (id, n) => { const b = $('#b-' + id); if (b) { b.textContent = n; b.hidden = !n; } };
+  try {
+    if (['manager', 'admin'].includes(S.me.role)) set('approvals', await S.api.count('submitted'));
+    if (['accounts', 'admin'].includes(S.me.role)) set('payments', await S.api.count('approved'));
+  } catch (e) { /* badges are optional */ }
+}
+
+function rowHTML(r, who) {
+  const ok = ['approved', 'paid'].includes(r.status);
+  const cut = ok && r.approved_amount != null && +r.approved_amount < +r.amount;
+  const n = (r.receipts || []).length;
+  return `<button type="button" class="row" data-id="${esc(r.id)}">
+    <span class="r-l"><b>${esc(who ? personName(r.employee_id) : r.category)}</b><small>${who ? esc(r.category) + ' · ' : ''}${esc(r.description)}${r.site_ref ? ' · ' + esc(r.site_ref) : ''}</small></span>
+    <span class="r-m">${fmtDate(r.expense_date)}<small>${claimNo(r.id)} · ${n ? plural(n, 'bill') : 'no bill'}</small></span>
+    <span class="r-a">${inr(ok ? paidAmt(r) : r.amount)}${cut ? `<small><s>${inr(r.amount)}</s></small>` : ''}</span>
+    <span class="chip s-${esc(r.status)}">${statusLabel(r.status)}</span>
+  </button>`;
+}
+
+/* ======================================================================
+   VIEWS
+   ====================================================================== */
+async function viewMine() {
+  const v = $('#view'); v.innerHTML = loading();
+  const rows = await safe(() => S.api.claims({ mine: true }));
+  if (S.view !== 'mine') return;
+  if (!rows) { v.innerHTML = empty('Could not load your claims', 'Check your connection and try again.'); return; }
+  const by = s => rows.filter(r => r.status === s);
+  const m = thisMonth(), waiting = by('submitted'), toPay = by('approved'), rej = by('rejected');
+  const paidM = rows.filter(r => r.status === 'paid' && localMonth(r.paid_at) === m);
+  const first = (S.me.full_name || '').split(' ')[0];
+  v.innerHTML = `<div class="head"><div><h1>My claims</h1><p class="sub">${first ? 'Hi ' + esc(first) + '. ' : ''}Add a claim as soon as you spend, with a photo of the bill.</p></div><button type="button" class="primary big" id="newClaim">+ New claim</button></div>
+    <div class="stats">${stat('Awaiting approval', inr(sumAmt(waiting)), plural(waiting.length, 'claim'))}${stat('Approved, to be paid', inr(sumAp(toPay)), plural(toPay.length, 'claim'), true)}${stat('Paid this month', inr(sumAp(paidM)), plural(paidM.length, 'claim'))}${stat('Rejected', rej.length, rej.length ? 'fix and resubmit' : 'none')}</div>
+    <div class="chips" id="flt">${['all', 'submitted', 'approved', 'paid', 'rejected'].map(f => `<button type="button" data-f="${f}" class="${S.filter === f ? 'on' : ''}">${f === 'all' ? 'All' : STATUS[f]}</button>`).join('')}</div>
+    <div class="list" id="list"></div>`;
+  const draw = () => {
+    const list = rows.filter(r => S.filter === 'all' || r.status === S.filter);
+    $('#list').innerHTML = list.length ? list.map(r => rowHTML(r, false)).join('') : (rows.length ? empty('Nothing here', 'No claims with this status.') : empty('No claims yet', 'Tap “New claim” to add your first expense.'));
+  };
+  draw();
+  $('#flt').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.filter = b.dataset.f; $('#flt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  $('#newClaim').onclick = () => claimForm();
+  $('#list').onclick = e => { const r = e.target.closest('[data-id]'); if (r) openClaim(+r.dataset.id); };
+}
+
+async function viewApprovals() {
+  const v = $('#view'); v.innerHTML = loading();
+  const rows = await safe(() => S.api.claims({ status: 'submitted', asc: true }));
+  if (S.view !== 'approvals') return;
+  if (!rows) { v.innerHTML = empty('Could not load approvals', 'Check your connection and try again.'); return; }
+  const noBill = rows.filter(r => !(r.receipts || []).length).length;
+  v.innerHTML = `<div class="head"><div><h1>Approvals</h1><p class="sub">Claims waiting for a decision, oldest first. Open one to see the bills, change the amount or reject it.</p></div></div>
+    <div class="stats">${stat('Waiting', rows.length, 'claims')}${stat('Total asked', inr(sumAmt(rows)), '', true)}${stat('Without a bill', noBill, 'check before approving')}${stat('Oldest', rows[0] ? fmtDate(rows[0].expense_date) : '—', 'expense date')}</div>
+    <div class="list" id="list">${rows.length ? rows.map(r => {
+      const own = r.employee_id === S.me.id && S.me.role !== 'admin';
+      return `<div class="arow">${rowHTML(r, true)}<div class="qa">${own ? '<span class="mute small">Your own claim. Another manager or the admin approves it.</span>' : `<button type="button" data-ap="${esc(r.id)}">Approve ${inr(r.amount)}</button>`}</div></div>`;
+    }).join('') : empty('All caught up', 'No claims are waiting for approval.')}</div>`;
+  $('#list').onclick = e => {
+    const ap = e.target.closest('[data-ap]');
+    if (ap) { busy(ap, async () => { const c = await S.api.update(+ap.dataset.ap, { status: 'approved' }); toast('Approved ' + claimNo(c.id)); refresh(); }); return; }
+    const r = e.target.closest('[data-id]'); if (r) openClaim(+r.dataset.id);
+  };
+}
+
+async function viewPayments() {
+  const v = $('#view'); v.innerHTML = loading();
+  const since = new Date(); since.setDate(since.getDate() - 45);
+  const [rows, paidRaw] = await Promise.all([safe(() => S.api.claims({ status: 'approved', asc: true })), safe(() => S.api.claims({ status: 'paid', paidFrom: since.toISOString(), limit: 300 }))]);
+  if (S.view !== 'payments') return;
+  if (!rows) { v.innerHTML = empty('Could not load payments', 'Check your connection and try again.'); return; }
+  const paid = (paidRaw || []).sort((a, b) => (a.paid_at < b.paid_at ? 1 : -1));
+  const groups = new Map();
+  rows.forEach(r => { if (!groups.has(r.employee_id)) groups.set(r.employee_id, []); groups.get(r.employee_id).push(r); });
+  const paidM = paid.filter(r => localMonth(r.paid_at) === thisMonth());
+  const grp = (id, cs) => {
+    const p = S.people.get(id) || {};
+    return `<article class="grp"><header><div><b>${esc(p.full_name || p.email || 'Unknown')}</b><small>${esc([p.employee_code, p.department, p.upi_id ? 'UPI ' + p.upi_id : '', p.phone].filter(Boolean).join(' · '))}</small></div><b class="tot">${inr(sumAp(cs))}</b><button type="button" class="primary" data-pay="${esc(id)}">Record payment</button></header>
+      <ul>${cs.map(c => `<li><label><input type="checkbox" checked data-c="${esc(c.id)}"><span>${fmtDate(c.expense_date)} · ${esc(c.category)} <span class="mute">${esc(c.description)}</span></span></label><b class="n">${inr(paidAmt(c))}</b><button type="button" class="link" data-id="${esc(c.id)}">View</button></li>`).join('')}</ul></article>`;
+  };
+  v.innerHTML = `<div class="head"><div><h1>Payments</h1><p class="sub">Approved claims, grouped by person. Pay someone once for all their claims and record it here.</p></div></div>
+    <div class="stats">${stat('To pay', inr(sumAp(rows)), plural(rows.length, 'claim'), true)}${stat('People', groups.size, 'waiting for money')}${stat('Paid this month', inr(sumAp(paidM)), plural(paidM.length, 'claim'))}${stat('Paid, last 45 days', inr(sumAp(paid)), plural(paid.length, 'claim'))}</div>
+    <div id="groups">${groups.size ? [...groups].map(([id, cs]) => grp(id, cs)).join('') : empty('Nothing to pay', 'Approved claims show up here.')}</div>
+    <h2 style="margin-top:28px">Recently paid</h2>
+    <div class="panel" id="recent">${paid.length ? `<table class="tbl stack"><thead><tr><th>Paid on</th><th>Employee</th><th>Claim</th><th>Mode and reference</th><th class="n">Amount</th></tr></thead><tbody>${paid.map(r => `<tr data-id="${esc(r.id)}"><td>${fmtDay(r.paid_at)}</td><td>${esc(personName(r.employee_id))}</td><td>${claimNo(r.id)} · ${esc(r.category)}</td><td>${esc([r.payment_mode, r.payment_ref].filter(Boolean).join(' · '))}</td><td class="n">${inr(paidAmt(r))}</td></tr>`).join('')}</tbody></table>` : '<p class="mute" style="margin:0">No payments in the last 45 days.</p>'}</div>`;
+  const picked = g => { const ids = [...g.querySelectorAll('input:checked')].map(i => +i.dataset.c); return rows.filter(r => ids.includes(r.id)); };
+  $('#groups').onchange = e => { const g = e.target.closest('.grp'); if (!g) return; const cs = picked(g); g.querySelector('.tot').textContent = inr(sumAp(cs)); g.querySelector('[data-pay]').disabled = !cs.length; };
+  $('#groups').onclick = e => {
+    const p = e.target.closest('[data-pay]'); if (p) { payForm(picked(p.closest('.grp'))); return; }
+    const o = e.target.closest('[data-id]'); if (o) openClaim(+o.dataset.id);
+  };
+  $('#recent').onclick = e => { const tr = e.target.closest('[data-id]'); if (tr) openClaim(+tr.dataset.id); };
+}
+
+async function viewReports() {
+  const v = $('#view'); S.month = S.month || thisMonth();
+  v.innerHTML = `<div class="head"><div><h1>Reports</h1><p class="sub">All claims by the month the money was spent.</p></div><label class="inline">Month <input type="month" id="mon" value="${esc(S.month)}" max="${thisMonth()}"></label></div><div id="rep">${loading()}</div>`;
+  const draw = async () => {
+    const [from, to] = monthRange(S.month);
+    $('#rep').innerHTML = loading();
+    const rows = await safe(() => S.api.claims({ from, to, limit: 5000 }));
+    if (S.view !== 'reports' || !$('#rep')) return;
+    if (!rows) { $('#rep').innerHTML = empty('Could not load the report', 'Check your connection and try again.'); return; }
+    const live = rows.filter(r => r.status !== 'rejected');
+    const group = key => { const m = new Map(); live.forEach(r => { const k = key(r); m.set(k, (m.get(k) || 0) + paidAmt(r)); }); return [...m].sort((a, b) => b[1] - a[1]); };
+    const bars = list => { const max = Math.max(1, ...list.map(x => x[1])); return list.length ? `<div class="bars">${list.map(([k, n]) => `<div class="bar"><span>${esc(k)}</span><span class="t"><i style="width:${(n / max * 100).toFixed(1)}%"></i></span><b>${inr(n)}</b></div>`).join('')}</div>` : '<p class="mute" style="margin:0">No claims this month.</p>'; };
+    const st = s => rows.filter(r => r.status === s);
+    $('#rep').innerHTML = `<div class="stats">${stat('Claimed', inr(sumAmt(rows)), plural(rows.length, 'claim'))}${stat('Approved', inr(sumAp([...st('approved'), ...st('paid')])), 'including paid', true)}${stat('Paid', inr(sumAp(st('paid'))), plural(st('paid').length, 'claim'))}${stat('Waiting / rejected', st('submitted').length + ' / ' + st('rejected').length, inr(sumAmt(st('submitted'))) + ' waiting')}</div>
+      <div class="two"><section class="panel"><h2>By category</h2>${bars(group(r => r.category))}</section><section class="panel"><h2>By person</h2>${bars(group(r => personName(r.employee_id)))}</section></div>
+      <section class="panel" style="margin-top:16px"><div class="head" style="margin:0 0 10px;align-items:center"><h2 style="margin:0">All claims, ${esc(monthLabel(S.month))}</h2>${rows.length ? '<button type="button" class="ghost" id="csv">Export CSV</button>' : ''}</div>
+      ${rows.length ? `<div class="scroll"><table class="tbl stack" id="rt"><thead><tr><th>Claim</th><th>Date</th><th>Employee</th><th>Category</th><th class="n">Claimed</th><th class="n">Approved</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr data-id="${esc(r.id)}"><td>${claimNo(r.id)}</td><td>${fmtDate(r.expense_date)}</td><td>${esc(personName(r.employee_id))}</td><td>${esc(r.category)}</td><td class="n">${inr(r.amount)}</td><td class="n">${r.approved_amount != null ? inr(r.approved_amount) : '—'}</td><td><span class="chip s-${esc(r.status)}">${statusLabel(r.status)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="mute" style="margin:0">No claims this month.</p>'}</section>`;
+    const c = $('#csv'); if (c) c.onclick = () => exportCSV(rows);
+    const t = $('#rt'); if (t) t.onclick = e => { const tr = e.target.closest('[data-id]'); if (tr) openClaim(+tr.dataset.id); };
+  };
+  $('#mon').onchange = e => { if (e.target.value) { S.month = e.target.value; draw(); } };
+  draw();
+}
+
+function exportCSV(rows) {
+  const H = ['Claim no', 'Expense date', 'Employee', 'Employee code', 'Category', 'Site / customer', 'Description', 'Km', 'Claimed', 'Approved', 'Status', 'Manager note', 'Paid on', 'Payment mode', 'Payment ref'];
+  const cell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const lines = [H, ...rows.map(r => { const p = S.people.get(r.employee_id) || {}; return [claimNo(r.id), r.expense_date, p.full_name || p.email || '', p.employee_code || '', r.category, r.site_ref, r.description, r.km ?? '', r.amount, r.approved_amount ?? '', STATUS[r.status] || r.status, r.manager_note, r.paid_at ? localDate(r.paid_at) : '', r.payment_mode, r.payment_ref]; })].map(l => l.map(cell).join(','));
+  try {
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `reimbursements-${S.month}.csv`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(S.demo ? 'Export started. In a preview window downloads can be blocked; your hosted copy downloads normally.' : 'CSV downloaded');
+  } catch (e) { toast('Could not export: ' + niceErr(e), true); }
+}
+
+async function viewTeam() {
+  const v = $('#view'); v.innerHTML = loading();
+  const [ps, st] = await Promise.all([safe(() => S.api.people()), safe(() => S.api.settings())]);
+  if (S.view !== 'team') return;
+  if (!ps) { v.innerHTML = empty('Could not load the team', 'Check your connection and try again.'); return; }
+  S.people = new Map(ps.map(p => [p.id, p])); if (st) S.settings = st;
+  const pend = ps.filter(p => !p.active);
+  const roleSel = p => `<select data-f="role" aria-label="Role" ${p.id === S.me.id ? 'disabled' : ''}>${ROLES.map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
+  v.innerHTML = `<div class="head"><div><h1>Team</h1><p class="sub">Give new sign-ups access and decide who approves and who pays.</p></div></div>
+    <div id="team">
+    ${pend.length ? `<section class="panel warn"><h2>Waiting for access · ${pend.length}</h2>${pend.map(p => `<div class="prow" data-u="${esc(p.id)}"><span><b>${esc(p.full_name || '(no name)')}</b><small>${esc(p.email || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</small></span>${roleSel(p).replace('data-f="role"', 'data-pick')}<button type="button" class="primary" data-on>Give access</button></div>`).join('')}</section>` : ''}
+    <section class="panel"><h2>Everyone · ${ps.length}</h2><div class="scroll"><table class="tbl stack"><thead><tr><th>Name</th><th>Contact</th><th>Department</th><th>Role</th><th>Access</th></tr></thead><tbody>${ps.map(p => `<tr data-u="${esc(p.id)}"><td><b>${esc(p.full_name || '(no name)')}</b>${p.id === S.me.id ? ' <span class="mute">(you)</span>' : ''}${p.employee_code ? `<br><span class="mute small">${esc(p.employee_code)}</span>` : ''}</td><td>${esc(p.email || '')}${p.phone ? `<br><span class="mute small">${esc(p.phone)}</span>` : ''}</td><td><input data-f="department" value="${esc(p.department || '')}" placeholder="—" aria-label="Department" maxlength="60"></td><td>${roleSel(p)}</td><td><label class="tog"><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''} ${p.id === S.me.id ? 'disabled' : ''}> ${p.active ? 'Active' : 'No access'}</label></td></tr>`).join('')}</tbody></table></div></section>
+    <div class="two"><section class="panel"><h2>Mileage rates</h2><form id="rates" class="form"><div class="g2"><label>Two-wheeler, ₹ per km<input type="number" id="r2" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_two_wheeler)}"></label><label>Four-wheeler, ₹ per km<input type="number" id="r4" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_four_wheeler)}"></label></div><p class="hint">Used to work out own-vehicle claims from the distance. The starting values are placeholders; set your company's own rates.</p><p class="err" hidden></p><div class="acts"><button class="primary" id="rsave">Save rates</button></div></form></section>
+    <section class="panel"><h2>Who can do what</h2><dl class="dl roles"><dt>Employee</dt><dd>Submits and tracks their own claims.</dd><dt>Manager</dt><dd>Also approves or rejects other people's claims, and sees reports.</dd><dt>Accounts</dt><dd>Also records payments for approved claims, and sees reports.</dd><dt>Admin</dt><dd>Everything, plus team access and mileage rates.</dd></dl></section></div>
+    </div>`;
+  const team = $('#team');
+  const save = async (id, f) => {
+    try { const p = await S.api.updateProfile(id, f); S.people.set(id, { ...S.people.get(id), ...p }); toast('Saved'); return true; }
+    catch (e) { toast(niceErr(e), true); viewTeam(); return false; }
+  };
+  team.onchange = async e => {
+    const el = e.target, row = el.closest('tr[data-u]'); if (!row || !el.dataset.f) return;
+    const f = el.dataset.f, val = f === 'active' ? el.checked : el.value.trim();
+    if (await save(row.dataset.u, { [f]: val }) && f !== 'department') viewTeam();
+  };
+  team.onclick = e => {
+    const b = e.target.closest('[data-on]'); if (!b) return;
+    const row = b.closest('[data-u]');
+    busy(b, async () => { if (await save(row.dataset.u, { active: true, role: row.querySelector('[data-pick]').value })) viewTeam(); });
+  };
+  $('#rates').onsubmit = e => {
+    e.preventDefault();
+    busy($('#rsave'), async () => {
+      const r2 = +$('#r2').value, r4 = +$('#r4').value;
+      if (!(r2 >= 0 && r4 >= 0)) throw new Error('Rates must be 0 or more');
+      S.settings = await S.api.updateSettings({ rate_two_wheeler: r2, rate_four_wheeler: r4 }); toast('Rates saved');
+    });
+  };
+}
+
+const VIEWS = { mine: viewMine, approvals: viewApprovals, payments: viewPayments, reports: viewReports, team: viewTeam };
+
+/* ======================================================================
+   DIALOGS
+   ====================================================================== */
+function claimForm(existing) {
+  const c = existing || { expense_date: today(), category: CONFIG.CATEGORIES[0].name, amount: '', description: '', site_ref: '', km: '', receipts: [] };
+  const keep = [...(c.receipts || [])], added = [], removed = [];
+  const resub = existing && existing.status === 'rejected';
+  const known = CONFIG.CATEGORIES.some(k => k.name === c.category);
+  openDialog(`<div class="dh"><div>${existing ? `<small class="mute">${claimNo(existing.id)}</small>` : ''}<h2>${existing ? (resub ? 'Fix and resubmit' : 'Edit claim') : 'New claim'}</h2></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    ${resub && existing.manager_note ? `<p class="note"><b>Rejected:</b> ${esc(existing.manager_note)}</p>` : ''}
+    <form id="cf" class="form">
+      <div class="g2"><label>Date of expense<input type="date" id="f_date" required max="${today()}" value="${esc(c.expense_date)}"></label>
+        <label>Category<select id="f_cat">${CONFIG.CATEGORIES.map(k => `<option ${k.name === c.category ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}${known ? '' : `<option selected>${esc(c.category)}</option>`}</select></label></div>
+      <div class="g2" id="kmRow" hidden><label>Distance travelled (km)<input type="number" id="f_km" min="0.1" step="0.1" inputmode="decimal" value="${esc(c.km ?? '')}"></label><p class="hint" id="kmHint"></p></div>
+      <label>Amount (₹)<input type="number" id="f_amt" min="1" step="0.01" inputmode="decimal" required value="${esc(c.amount)}"></label>
+      <label>Site, customer or project <span class="opt">optional</span><input id="f_site" maxlength="120" placeholder="e.g. Patil residence, Vidyanagar" value="${esc(c.site_ref || '')}"></label>
+      <label>What was it for?<textarea id="f_desc" required maxlength="500" rows="3" placeholder="e.g. Fuel for site visit to measure flooring">${esc(c.description)}</textarea></label>
+      <div class="rc"><span class="lbl">Bills and receipts <span class="opt">photo or PDF, up to ${CONFIG.MAX_RECEIPTS}</span></span><div id="rcList" class="rc-list"></div>
+        <label class="upl"><input type="file" id="f_files" accept="image/*,application/pdf" multiple hidden>+ Add photo or PDF</label></div>
+      <p class="err" hidden></p>
+      <div class="acts"><button type="button" class="ghost" data-close>Cancel</button><button class="primary" id="cfSave">${existing ? (resub ? 'Resubmit' : 'Save changes') : 'Submit claim'}</button></div>
+    </form>`, () => {
+    const fDate = $('#f_date'), fCat = $('#f_cat'), fKm = $('#f_km'), fAmt = $('#f_amt'), fSite = $('#f_site'), fDesc = $('#f_desc'), fFiles = $('#f_files');
+    const sync = () => {
+      const pk = catOf(fCat.value)?.perKm;
+      $('#kmRow').hidden = !pk; fKm.required = !!pk; fAmt.readOnly = !!pk;
+      if (pk) {
+        const r = rate(pk);
+        $('#kmHint').textContent = r ? `${inr(r)} per km, set by the admin. The amount is worked out for you.` : 'No rate set yet. Ask the admin to set it on the Team page.';
+        const km = +fKm.value; fAmt.value = km > 0 && r ? Math.round(km * r * 100) / 100 : '';
+      }
+    };
+    fCat.onchange = sync; fKm.oninput = sync; sync();
+    const drawRc = () => {
+      $('#rcList').innerHTML = [
+        ...keep.map((p, i) => `<span class="rc-item"><span>Bill ${i + 1}${/\.pdf$/i.test(p) ? ' (PDF)' : ''}</span><button type="button" data-k="${i}" aria-label="Remove bill">×</button></span>`),
+        ...added.map((f, i) => `<span class="rc-item"><span>${esc(f.name)}</span><button type="button" data-a="${i}" aria-label="Remove file">×</button></span>`)
+      ].join('') || '<span class="mute small">No bill yet. A photo of the bill makes approval faster.</span>';
+    };
+    drawRc();
+    $('#rcList').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.k != null) removed.push(...keep.splice(+b.dataset.k, 1)); else added.splice(+b.dataset.a, 1);
+      drawRc();
+    };
+    fFiles.onchange = () => { added.push(...fFiles.files); fFiles.value = ''; drawRc(); };
+    $('#cf').onsubmit = e => {
+      e.preventDefault();
+      const btn = $('#cfSave');
+      busy(btn, async () => {
+        const pk = catOf(fCat.value)?.perKm;
+        const amount = Math.round(+fAmt.value * 100) / 100;
+        if (pk && !(+fKm.value > 0)) throw new Error('Enter the distance in km');
+        if (!(amount > 0)) throw new Error(pk ? 'The mileage rate is not set yet. Ask the admin.' : 'Enter the amount');
+        if (fDate.value > today()) throw new Error('The expense date cannot be in the future');
+        if (!fDesc.value.trim()) throw new Error('Say what the expense was for');
+        if (keep.length + added.length > CONFIG.MAX_RECEIPTS) throw new Error(`Attach up to ${CONFIG.MAX_RECEIPTS} bills`);
+        const paths = [];
+        for (let i = 0; i < added.length; i++) {
+          btn.textContent = `Uploading ${i + 1} of ${added.length}…`;
+          const file = await shrink(added[i]);
+          if (file.size > 5 * 1024 * 1024) throw new Error(`${added[i].name} is bigger than 5 MB`);
+          paths.push(await S.api.upload(file));
+        }
+        btn.textContent = 'Saving…';
+        const data = { expense_date: fDate.value, category: fCat.value, amount, description: fDesc.value.trim(), site_ref: fSite.value.trim() || null, km: pk ? +fKm.value : null, receipts: [...keep, ...paths] };
+        let saved;
+        if (existing) { saved = await S.api.update(existing.id, { ...data, status: 'submitted' }); S.api.removeReceipts(removed).catch(() => {}); }
+        else saved = await S.api.create(data);
+        closeDialog();
+        toast((existing ? (resub ? 'Resubmitted ' : 'Saved ') : 'Submitted ') + claimNo(saved.id));
+        S.filter = 'all';
+        if (S.view === 'mine') refresh(); else { location.hash = 'mine'; refreshBadges(); }
+      });
+    };
+  });
+}
+
+async function openClaim(id) {
+  openDialog(loading());
+  const c = await safe(() => S.api.claim(id));
+  if (!c) { closeDialog(); return; }
+  const hist = (await safe(() => S.api.history(id))) || [];
+  const mine = c.employee_id === S.me.id, role = S.me.role, rc = c.receipts || [];
+  const canReview = c.status === 'submitted' && (role === 'admin' || (role === 'manager' && !mine));
+  const canUndo = ['approved', 'rejected'].includes(c.status) && ['manager', 'admin'].includes(role);
+  const canPay = c.status === 'approved' && ['accounts', 'admin'].includes(role);
+  const canEdit = mine && ['submitted', 'rejected'].includes(c.status);
+  const ok = ['approved', 'paid'].includes(c.status);
+  const cut = ok && c.approved_amount != null && +c.approved_amount < +c.amount;
+  const d = openDialog(`<div class="dh"><div><small class="mute">${claimNo(c.id)} · spent ${fmtDate(c.expense_date)}</small><h2>${esc(c.category)}</h2></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="d-amt"><b>${inr(ok ? paidAmt(c) : c.amount)}</b>${cut ? `<s class="mute">${inr(c.amount)} claimed</s>` : ''}<span class="chip s-${esc(c.status)}">${statusLabel(c.status)}</span></div>
+    <dl class="dl">
+      ${mine ? '' : `<dt>Employee</dt><dd>${esc(personName(c.employee_id))}</dd>`}
+      <dt>For</dt><dd>${esc(c.description)}</dd>
+      ${c.site_ref ? `<dt>Site / customer</dt><dd>${esc(c.site_ref)}</dd>` : ''}
+      ${c.km ? `<dt>Distance</dt><dd>${esc(c.km)} km</dd>` : ''}
+      ${c.manager_note ? `<dt>${c.status === 'rejected' ? 'Reason' : 'Note'}</dt><dd>${esc(c.manager_note)}</dd>` : ''}
+      ${c.status === 'paid' ? `<dt>Paid</dt><dd>${fmtDay(c.paid_at)}${c.payment_mode ? ' · ' + esc(c.payment_mode) : ''}${c.payment_ref ? ' · ' + esc(c.payment_ref) : ''}</dd>` : ''}
+    </dl>
+    <h3>Bills</h3>
+    ${rc.length ? `<div class="thumbs">${rc.map(p => `<a class="th" data-p="${esc(p)}" target="_blank" rel="noopener">Loading…</a>`).join('')}</div>` : '<p class="mute" style="margin:0">No bill attached.</p>'}
+    <h3>History</h3>
+    <ol class="tl">${hist.map(h => `<li><b>${esc(HISTORY[h.status] || h.status)}</b> <small>${fmtTs(h.created_at)}${S.people.has(h.actor) ? ' · ' + esc(personName(h.actor)) : ''}</small>${h.note ? `<span>${esc(h.note)}</span>` : ''}</li>`).join('') || '<li><b>Submitted</b></li>'}</ol>
+    ${canReview ? `<div class="review"><div class="g2"><label>Approve amount (₹)<input type="number" id="apAmt" min="1" step="0.01" max="${esc(c.amount)}" value="${esc(c.amount)}" inputmode="decimal"></label><label>Note <span class="opt">needed to reject</span><input id="apNote" maxlength="300" placeholder="e.g. Bill missing"></label></div><div class="acts"><button type="button" class="danger" id="rejBtn">Reject</button><button type="button" class="primary" id="apBtn">Approve</button></div></div>` : ''}
+    <p class="err" hidden style="margin-top:14px"></p>
+    <div class="acts" style="margin-top:18px">
+      ${canEdit ? `<button type="button" class="danger" id="delBtn">Delete</button><button type="button" class="ghost" id="editBtn">${c.status === 'rejected' ? 'Fix and resubmit' : 'Edit'}</button>` : ''}
+      ${canUndo ? '<button type="button" class="ghost" id="undoBtn">Move back to awaiting approval</button>' : ''}
+      ${canPay ? '<button type="button" class="primary" id="payBtn">Record payment</button>' : ''}
+    </div>`);
+  d.querySelectorAll('.th').forEach(async a => {
+    try {
+      const u = await S.api.receiptUrl(a.dataset.p); a.href = u;
+      if (/\.pdf$/i.test(a.dataset.p)) a.textContent = 'Open PDF'; else a.innerHTML = `<img alt="Bill" src="${esc(u)}">`;
+    } catch (e) { a.textContent = 'Could not load'; }
+  });
+  const on = (sel, fn) => { const el = d.querySelector(sel); if (el) el.onclick = fn; };
+  on('#apBtn', e => busy(e.currentTarget, async () => {
+    const amt = Math.round(+$('#apAmt').value * 100) / 100;
+    if (!(amt > 0 && amt <= +c.amount)) throw new Error('The approved amount must be more than 0 and not more than ' + inr(c.amount));
+    await S.api.update(c.id, { status: 'approved', approved_amount: amt, manager_note: $('#apNote').value.trim() || null });
+    closeDialog(); toast('Approved ' + claimNo(c.id)); refresh();
+  }));
+  on('#rejBtn', e => busy(e.currentTarget, async () => {
+    const note = $('#apNote').value.trim();
+    if (!note) { $('#apNote').focus(); throw new Error('Write a short reason so the employee knows what to fix'); }
+    await S.api.update(c.id, { status: 'rejected', manager_note: note });
+    closeDialog(); toast('Rejected ' + claimNo(c.id)); refresh();
+  }));
+  on('#undoBtn', e => busy(e.currentTarget, async () => { await S.api.update(c.id, { status: 'submitted' }); closeDialog(); toast('Moved back to awaiting approval'); refresh(); }));
+  on('#payBtn', () => payForm([c]));
+  on('#editBtn', () => claimForm(c));
+  on('#delBtn', async e => {
+    const b = e.currentTarget;
+    if (!(await ask(`Delete ${claimNo(c.id)}? This cannot be undone.`, 'Delete', true))) return;
+    busy(b, async () => { await S.api.remove(c.id); S.api.removeReceipts(rc).catch(() => {}); closeDialog(); toast('Deleted ' + claimNo(c.id)); refresh(); });
+  });
+}
+
+function payForm(cs) {
+  if (!cs || !cs.length) return;
+  const p = S.people.get(cs[0].employee_id) || {};
+  openDialog(`<div class="dh"><h2>Record payment</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <p class="pay-sum"><b>${inr(sumAp(cs))}</b> to ${esc(p.full_name || 'this employee')} for ${plural(cs.length, 'claim')}${p.upi_id ? `<br><span class="mute small">UPI: ${esc(p.upi_id)}</span>` : ''}</p>
+    <form id="pf" class="form"><div class="g2"><label>Paid on<input type="date" id="p_date" required max="${today()}" value="${today()}"></label><label>Mode<select id="p_mode">${CONFIG.PAYMENT_MODES.map(m => `<option>${esc(m)}</option>`).join('')}</select></label></div>
+      <label>Reference or UTR <span class="opt">optional</span><input id="p_ref" maxlength="80" placeholder="e.g. UTR or cheque number"></label>
+      <p class="hint">This only records the payment here. Send the money from your bank or UPI app as usual.</p>
+      <p class="err" hidden></p>
+      <div class="acts"><button type="button" class="ghost" data-close>Cancel</button><button class="primary" id="p_go">Mark ${cs.length > 1 ? 'all ' : ''}paid</button></div></form>`, () => {
+    $('#pf').onsubmit = e => {
+      e.preventDefault();
+      busy($('#p_go'), async () => {
+        const at = noonISO($('#p_date').value), mode = $('#p_mode').value, ref = $('#p_ref').value.trim() || null;
+        for (const c of cs) await S.api.update(c.id, { status: 'paid', paid_at: at, payment_mode: mode, payment_ref: ref });
+        closeDialog(); toast(`Recorded ${inr(sumAp(cs))} as paid`); refresh();
+      });
+    };
+  });
+}
+
+function profileDialog() {
+  const m = S.me;
+  openDialog(`<div class="dh"><div><small class="mute">${esc(m.email || '')} · ${ROLE_LABEL[m.role] || ''}</small><h2>Your profile</h2></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <form id="mf" class="form">
+      <label>Full name<input id="m_name" required maxlength="80" value="${esc(m.full_name || '')}"></label>
+      <div class="g2"><label>Mobile number<input id="m_phone" type="tel" maxlength="20" value="${esc(m.phone || '')}"></label><label>Employee code <span class="opt">optional</span><input id="m_code" maxlength="20" value="${esc(m.employee_code || '')}"></label></div>
+      <div class="g2"><label>Department or branch<input id="m_dept" maxlength="60" value="${esc(m.department || '')}"></label><label>UPI ID for payouts <span class="opt">optional</span><input id="m_upi" maxlength="60" placeholder="name@bank" value="${esc(m.upi_id || '')}"></label></div>
+      <p class="err" hidden></p>
+      <div class="acts"><button class="primary" id="m_save">Save profile</button></div>
+    </form>
+    ${S.demo ? '' : '<h3>Change password</h3><form id="pw" class="form"><label>New password<input type="password" id="m_pw" minlength="6" required autocomplete="new-password"></label><p class="err" hidden></p><div class="acts"><button class="ghost" id="pw_save">Update password</button></div></form>'}
+    <div class="acts" style="margin-top:24px;justify-content:space-between"><button type="button" class="ghost" id="so">${S.demo ? 'Exit demo' : 'Sign out'}</button>${!S.demo && !CONFIG.SUPABASE_URL && cfgFromStorage() ? '<button type="button" class="link" id="disc">Connect a different project</button>' : ''}</div>`, d => {
+    $('#mf').onsubmit = e => {
+      e.preventDefault();
+      busy($('#m_save'), async () => {
+        const p = await S.api.updateMe({ full_name: $('#m_name').value.trim(), phone: $('#m_phone').value.trim() || null, employee_code: $('#m_code').value.trim() || null, department: $('#m_dept').value.trim() || null, upi_id: $('#m_upi').value.trim() || null });
+        S.me = { ...S.me, ...p }; S.people.set(S.me.id, S.me); closeDialog(); toast('Profile saved'); renderShell(); route();
+      });
+    };
+    const pw = d.querySelector('#pw');
+    if (pw) pw.onsubmit = e => { e.preventDefault(); busy($('#pw_save'), async () => { await S.api.setPassword($('#m_pw').value); $('#m_pw').value = ''; closeDialog(); toast('Password updated'); }); };
+    $('#so').onclick = async () => { closeDialog(); if (S.demo) return exitDemo(); const api = S.api; S.me = null; await api.signOut(); showAuth(); };
+    const disc = d.querySelector('#disc'); if (disc) disc.onclick = async () => { await S.api.signOut(); clearCfg(); location.reload(); };
+  });
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
