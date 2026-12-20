@@ -598,23 +598,27 @@ async function boot() {
     $('#view').innerHTML = `<section class="card narrow"><h1>Could not load</h1><p class="lead">The Supabase library did not load. Check your internet connection and reload the page.</p></section>`;
     return;
   }
-  const recovery = /type=recovery/.test(location.hash);
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  const query=new URLSearchParams(location.search);
+  const invalidLink=fragment.has('error') || query.has('error') || fragment.has('error_code') || query.has('error_code');
+  const recovery=fragment.get('type')==='recovery';
+  if (recovery || invalidLink) history.replaceState(null,'',location.pathname);
+  if (recovery && !invalidLink) return recoverPassword(cfg,fragment);
   try { Sb.init(cfg.url, cfg.key); } catch (e) { return showSetup('Those project details did not work: ' + niceErr(e)); }
   S.api = Sb; S.demo = false;
-  let recoveryShown = false;
-  const showRecovery = () => { if (!recoveryShown) { recoveryShown = true; setTimeout(newPasswordDialog, 0); } };
+  if(invalidLink) return showAuth('in','This email link is invalid, expired or already used. Open only the newest email. For a password reset, choose Forgot password below.');
   Sb.onAuth((ev,session) => {
     if (!S.demo && ev==='SIGNED_IN' && S.me && session?.user?.id!==S.me.id) {location.reload();return;}
     if (S.demo) return;
-    if (ev === 'PASSWORD_RECOVERY') showRecovery();
+
     if (ev === 'SIGNED_OUT') { S.me=null; S.people.clear(); S.filter='all'; showAuth(); }
   });
   $('#view').innerHTML = loading();
   try {
     const s = await Sb.session();
-    if (!s) { showAuth(); if (recovery) showAuth('in', 'That reset link has expired. Ask for a new one.'); return; }
+    if (!s) return showAuth();
     await enter();
-    if (recovery) showRecovery();
+
   } catch (e) { showAuth('in', niceErr(e)); }
 }
 
@@ -652,17 +656,37 @@ function showAuth(mode, msg) {
       ${!CONFIG.SUPABASE_URL && cfgFromStorage() ? '<p style="text-align:center"><button type="button" class="link" id="chg">Connect a different Supabase project</button></p>' : ''}</div>
   </section>`;
   const card = $('#authCard');
-  card.onclick = e => { const m = e.target.closest('[data-m]'); if (m) card.innerHTML = authForm(m.dataset.m, ''); };
+  card.onclick = e => {
+    const m=e.target.closest('[data-m]');
+    if(!m || card.querySelector('button:disabled'))return;
+    const email=$('#a_email')?.value||'';
+    card.innerHTML=authForm(m.dataset.m,'');
+    $('#a_email').value=email;
+  };
   card.onsubmit = e => {
     e.preventDefault();
     const mode = e.target.dataset.mode, btn = $('#a_go');
+    if(btn.disabled)return;
     busy(btn, async () => {
       const email = $('#a_email').value.trim();
       if (mode === 'in') { await S.api.signIn(email, $('#a_pw').value); await enter(); }
       else if (mode === 'up') {
         const ok = await S.api.signUp({ name: $('#a_name').value.trim(), phone: $('#a_phone').value.trim(), email, password: $('#a_pw').value });
         if (ok) await enter(); else card.innerHTML = authForm('in', 'Check your inbox for a confirmation link. An existing admin must also activate your account. If no email arrives, contact your office.');
-      } else { await S.api.resetPassword(email); card.innerHTML = authForm('in', 'If that email has an account, a reset link is on its way.'); }
+      } else {
+        try { await S.api.resetPassword(email); }
+        catch(err){
+          if(err.status===429 || /rate limit|too many/i.test(err.message||'')){
+            throw new Error(err.code==='over_email_send_rate_limit' || /email rate/i.test(err.message||'')?
+              'The shared email limit was reached. No new link was sent. Check for a previous email or wait an hour before trying again.':
+              'Please wait a minute before requesting another link. Check your inbox and spam folder first.');
+          }
+          if(/not authorized|sending recovery|smtp/i.test(err.message||''))throw new Error('Email delivery is unavailable. Please contact the office to check the outgoing email service.');
+          throw err;
+        }
+        card.innerHTML=authForm('in','Reset requested. If the account exists, check your inbox and spam folder. Open the newest link once and enter your new password twice.');
+        $('#a_email').value=email;
+      }
     });
   };
   const chg = $('#chg'); if (chg) chg.onclick = () => { clearCfg(); location.reload(); };
@@ -671,7 +695,7 @@ function showAuth(mode, msg) {
 function authForm(mode, msg) {
   const seg = `<div class="seg"><button type="button" data-m="in" class="${mode === 'in' ? 'on' : ''}">Sign in</button><button type="button" data-m="up" class="${mode === 'up' ? 'on' : ''}">Sign up</button></div>`;
   const info = msg ? `<p class="info">${esc(msg)}</p>` : '';
-  if (mode === 'forgot') return `<h2>Reset your password</h2>${info}<form class="form" data-mode="forgot"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><p class="err" hidden></p><button class="primary" id="a_go">Send reset link</button><button type="button" class="link" data-m="in">Back to sign in</button></form>`;
+  if (mode === 'forgot') return `<h2>Reset your password</h2><p class="hint">Enter your registered email. Request one link and check your spam folder before trying again.</p>${info}<form class="form" data-mode="forgot"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><p class="err" hidden></p><button class="primary" id="a_go">Send reset link</button><button type="button" class="link" data-m="in">Back to sign in</button></form>`;
   if (mode === 'up') return `${seg}${info}<form class="form" data-mode="up"><label>Full name<input id="a_name" required maxlength="80" autocomplete="name"></label><label>Mobile number <span class="opt">optional</span><input id="a_phone" type="tel" maxlength="20" autocomplete="tel"></label><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required minlength="6" autocomplete="new-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign up</button><p class="hint">An existing admin must verify your request and assign your role. Signing up here does not grant ${portal.title.toLowerCase()} access.</p></form>`;
   return `${seg}${info}<form class="form" data-mode="in"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required autocomplete="current-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign in to ${portal.title.toLowerCase()} portal</button><button type="button" class="link" data-m="forgot">Forgot password?</button></form>`;
 }
@@ -709,11 +733,48 @@ function showSetup(msg) {
   $('#demoBtn').onclick = startDemo;
 }
 
-function newPasswordDialog() {
-  openDialog(`<div class="dh"><h2>Set a new password</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
-    <form id="np" class="form"><label>New password<input type="password" id="np_pw" minlength="6" required autocomplete="new-password"></label><p class="err" hidden></p><div class="acts"><button class="primary" id="np_go">Save password</button></div></form>`, () => {
-    $('#np').onsubmit = e => { e.preventDefault(); busy($('#np_go'), async () => { await S.api.setPassword($('#np_pw').value); closeDialog(); toast('Password updated'); if (!S.me) await enter(); }); };
-  });
+// Keep a recovery link separate from every saved portal login.
+async function recoverPassword(cfg,fragment){
+  const view=$('#view');
+  hideShell();
+  view.innerHTML=loading();
+  const client=window.supabase.createClient(cfg.url,cfg.key,{auth:{
+    persistSession:false,detectSessionInUrl:false,autoRefreshToken:false,storageKey:'malani-recovery'
+  }});
+  const access_token=fragment.get('access_token'),refresh_token=fragment.get('refresh_token');
+  let user;
+  try{
+    if(!access_token || !refresh_token) throw Error();
+    const result=await run(client.auth.setSession({access_token,refresh_token}));
+    user=result.user;
+    if(!user?.email) throw Error();
+  }catch{
+    view.innerHTML=`<section class="card narrow"><h1>Reset link unavailable</h1><p>Open the newest email. If the link has expired or was used already, request a fresh link from your sign-in page.</p><a href="${location.pathname==='/employee'?'/employee':location.pathname==='/accounts'?'/accounts':'/'}">Back to sign in</a></section>`;
+    return;
+  }
+  view.innerHTML=`<section class="card narrow"><h1>Set a new password</h1>
+    <p>Changing the password for <b>${esc(user.email)}</b></p>
+    <form id="np" class="form">
+      <label>New password<input type="password" id="np_pw" minlength="6" required autocomplete="new-password"></label>
+      <label>Confirm new password<input type="password" id="np_confirm" minlength="6" required autocomplete="new-password"></label>
+      <p class="err" hidden></p><button class="primary" id="np_go">Save password</button>
+      <button class="link" id="np_cancel" type="button">Cancel</button>
+    </form></section>`;
+  const finish=async()=>{try{await client.auth.signOut({scope:'local'});}catch{}};
+  $('#np_cancel').onclick=async()=>{if(!$('#np_go').disabled){await finish();location.replace(location.pathname);}};
+  $('#np').onsubmit=e=>{
+    e.preventDefault();
+    const btn=$('#np_go');
+    if(btn.disabled)return;
+    busy(btn,async()=>{
+      const password=$('#np_pw').value;
+      if(password!==$('#np_confirm').value)throw new Error('The passwords do not match. Enter the same password twice.');
+      const changed=await run(client.auth.updateUser({password}));
+      if(changed.user?.id!==user.id)throw Error('Could not confirm the update. Request another link.');
+      view.innerHTML='<section class="card narrow"><h1>Password updated</h1><p>Choose your portal and sign in with your new password.</p><div class="acts">'+Object.entries(portals).map(([path,p])=>`<a class="ghost" href="${path}">${p.title} portal</a>`).join('')+'</div></section>';
+      await finish();
+    });
+  };
 }
 
 /* ---------------- demo mode ---------------- */
