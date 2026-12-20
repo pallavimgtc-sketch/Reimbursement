@@ -101,7 +101,9 @@ main{padding:28px 0 80px;min-height:70vh}
 .s-submitted{background:var(--sb);color:var(--sf)}.s-approved{background:var(--ab);color:var(--af)}.s-paid{background:var(--pb);color:var(--pf)}.s-rejected{background:var(--rb);color:var(--rf)}
 @media(max-width:760px){.row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:13px 14px}.r-l{grid-row:1;grid-column:1}.r-m{grid-row:2;grid-column:1;font-size:13.5px;color:var(--mute)}.r-m small{display:none}.r-a{grid-row:1;grid-column:2}.chip{grid-row:2;grid-column:2}}
 .arow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
-.qa{display:flex;align-items:center}
+.qa{display:flex;gap:8px;align-items:center}
+.qa button[data-reject]{color:#a32219;border-color:#efb9ae;background:#fff7f5}
+.qa button[data-reject]:hover{background:#fce2dc}
 .qa button{height:100%;background:var(--panel);color:var(--af);border:1.5px solid var(--ab)}
 .qa .mute{max-width:180px;padding:0 8px}
 @media(max-width:760px){.arow{grid-template-columns:minmax(0,1fr)}.qa button{width:100%}}
@@ -799,9 +801,38 @@ async function viewApprovals() {
     <div class="stats">${stat('Waiting', rows.length, 'claims')}${stat('Total asked', inr(sumAmt(rows)), '', true)}${stat('Without a bill', noBill, 'check before approving')}${stat('Oldest', rows[0] ? fmtDate(rows[0].expense_date) : '—', 'expense date')}</div>
     <div class="list" id="list">${rows.length ? rows.map(r => {
       const own = r.employee_id === S.me.id && S.me.role !== 'admin';
-      return `<div class="arow">${rowHTML(r, true)}<div class="qa">${own ? '<span class="mute small">Your own claim. Another manager or the admin approves it.</span>' : `<button type="button" data-ap="${esc(r.id)}">Approve ${inr(r.amount)}</button>`}</div></div>`;
+      return `<div class="arow">${rowHTML(r, true)}<div class="qa">${own ? '<span class="mute small">Your own claim. Another manager or the admin approves it.</span>' : `<button type="button" data-ap="${esc(r.id)}">Approve ${inr(r.amount)}</button><button type="button" data-reject="${esc(r.id)}">Reject</button>`}</div></div>`;
     }).join('') : empty('All caught up', 'No claims are waiting for approval.')}</div>`;
   $('#list').onclick = e => {
+    const reject = e.target.closest('[data-reject]');
+    if (reject) {
+      const claim=rows.find(item=>String(item.id)===reject.dataset.reject);
+      if (!claim) return;
+      openDialog(`<h2>Reject claim ${esc(claimNo(claim.id))}?</h2>
+        <p>${esc(personName(claim.employee_id))} · ${esc(claim.category)} · <b>${inr(claim.amount)}</b></p>
+        <form class="form" id="rejectForm">
+          <label>Reason for rejection<textarea required maxlength="300" rows="3" id="rejectReason" placeholder="Please attach the original bill."></textarea></label>
+          <p class="hint">The employee will see this reason and can correct and resubmit the claim.</p>
+          <p class="err" hidden></p>
+          <div class="acts"><button type="button" data-close class="ghost">Cancel</button><button type="submit" id="confirmReject" class="danger">Reject claim</button></div>
+        </form>`,d=>{
+        const reason=d.querySelector('#rejectReason');
+        reason.focus();
+        d.querySelector('#rejectForm').onsubmit=event=>{
+          event.preventDefault();
+          const button=d.querySelector('#confirmReject');
+          if(button.disabled)return;
+          busy(button,async()=>{
+            const note=reason.value.trim();
+            if(!note){reason.focus(); throw new Error('Enter a reason for the employee.');}
+            await S.api.update(claim.id,{status:'rejected',manager_note:note});
+            if(reason.isConnected)closeDialog();
+            toast('Rejected '+claimNo(claim.id));refresh();
+          });
+        };
+      });
+      return;
+    }
     const ap = e.target.closest('[data-ap]');
     if (ap) { busy(ap, async () => { const c = await S.api.update(+ap.dataset.ap, { status: 'approved' }); toast('Approved ' + claimNo(c.id)); refresh(); }); return; }
     const r = e.target.closest('[data-id]'); if (r) openClaim(+r.dataset.id);
