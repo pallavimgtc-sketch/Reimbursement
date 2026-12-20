@@ -157,6 +157,12 @@ dialog::backdrop{background:rgba(20,18,16,.55)}
 .form{display:grid;gap:14px}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:520px){.g2{grid-template-columns:minmax(0,1fr)}}
+.portal-links{margin-bottom:18px}
+.portal-links .sub{margin-bottom:14px}
+.portal-row{display:grid;grid-template-columns:110px minmax(0,1fr) auto;align-items:center;gap:14px;border-top:1px solid var(--line);padding:12px 0}
+.portal-row:last-child{padding-bottom:0}
+.portal-row a{color:var(--af);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+@media(max-width:700px){.portal-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}.portal-row a{grid-column:1/-1;font-size:14px}.portal-row button{grid-column:2;grid-row:1}}
 .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
 .hint{color:var(--mute);font-size:13.5px;margin:0;align-self:end}
 .err{color:var(--rf);background:var(--rb);padding:10px 12px;border-radius:10px;font-weight:600;margin:0}
@@ -932,7 +938,15 @@ async function viewTeam() {
   const pend = ps.filter(p => !p.active);
   const roleSel = p => `<select data-f="role" aria-label="Role" ${p.id === S.me.id ? 'disabled' : ''}>${ROLES.map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
   v.innerHTML = `<div class="head"><div><h1>Team</h1><p class="sub">Verify each person before assigning a role. The registration link never grants privileges.</p></div></div>
-    <section class="panel" style="margin-bottom:18px"><h2>Portal links</h2><p class="sub">Share the correct link. Verify the person and select their role before granting access.</p><div class="acts">${Object.entries(portals).map(([path,p])=>`<button type="button" class="ghost" data-copy="${path}">Copy ${p.title.toLowerCase()} link</button>`).join('')}</div></section>
+    <section class="panel portal-links" aria-labelledby="portalHeading">
+      <h2 id="portalHeading">Portal links</h2>
+      <p class="sub">Open a portal in a new tab or copy its link to share.</p>
+      ${Object.entries(portals).map(([path,p])=>`<div class="portal-row">
+        <strong>${p.title}</strong>
+        <a href="${path}" target="_blank" rel="noopener noreferrer">${esc(location.origin+path)}</a>
+        <button type="button" class="ghost" data-copy="${path}" aria-label="Copy ${p.title} link">Copy link</button>
+      </div>`).join('')}
+    </section>
     <div id="team">
     ${pend.length ? `<section class="panel warn"><h2>Waiting for access · ${pend.length}</h2>${pend.map(p => `<div class="prow" data-u="${esc(p.id)}"><span><b>${esc(p.full_name || '(no name)')}</b><small>${esc(p.email || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</small></span>${roleSel(p).replace('data-f="role"', 'data-pick')}<button type="button" class="primary" data-on>Give access</button></div>`).join('')}</section>` : ''}
     <section class="panel"><h2>Everyone · ${ps.length}</h2><div class="scroll"><table class="tbl stack"><thead><tr><th>Name</th><th>Contact</th><th>Department</th><th>Role</th><th>Access</th></tr></thead><tbody>${ps.map(p => `<tr data-u="${esc(p.id)}"><td><b>${esc(p.full_name || '(no name)')}</b>${p.id === S.me.id ? ' <span class="mute">(you)</span>' : ''}${p.employee_code ? `<br><span class="mute small">${esc(p.employee_code)}</span>` : ''}</td><td>${esc(p.email || '')}${p.phone ? `<br><span class="mute small">${esc(p.phone)}</span>` : ''}</td><td><input data-f="department" value="${esc(p.department || '')}" placeholder="—" aria-label="Department" maxlength="60"></td><td>${roleSel(p)}</td><td><label class="tog"><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''} ${p.id === S.me.id ? 'disabled' : ''}> ${p.active ? 'Active' : 'No access'}</label></td></tr>`).join('')}</tbody></table></div></section>
