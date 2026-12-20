@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+[hidden]{display:none!important}
 /* Planning-office palette: stone ground, black ink, brick accent, white panels */
 :root{--bg:#e7e4df;--panel:#fff;--ink:#141210;--mute:#6b655d;--line:#d9d4cc;--acc:#c8371e;--soft:#f2efea;--top:#141210;--top-ink:#f3efe8;--sb:#f6e7bf;--sf:#7a5a0c;--ab:#dbe7f3;--af:#1d4a74;--pb:#dcecdc;--pf:#24603a;--rb:#f7dcd5;--rf:#a32a14;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171513;--panel:#221f1c;--ink:#efebe5;--mute:#a39b90;--line:#3a352f;--acc:#ec5a3f;--soft:#2b2723;--top:#0d0c0b;--sb:#3d3214;--sf:#f0d48a;--ab:#16304a;--af:#a9cbef;--pb:#173622;--pf:#9fdcae;--rb:#45190f;--rf:#ffab98;color-scheme:dark}}
@@ -231,10 +232,14 @@ const CONFIG = {
   COMPANY: 'Malani Granite & Tiles',
   CLAIM_PREFIX: 'MGT-',
   CATEGORIES: [
-    { name: 'Fuel' },
-    { name: 'Own vehicle – two-wheeler', perKm: '2w' },
-    { name: 'Own vehicle – four-wheeler', perKm: '4w' },
-    { name: 'Bus, train, auto or cab' },
+    { name: 'Daily allowance' },
+    { name: 'Travel – Fuel' },
+    { name: 'Travel – 2-wheeler', perKm: '2w' },
+    { name: 'Travel – 4-wheeler', perKm: '4w' },
+    { name: 'Travel – Bus' },
+    { name: 'Travel – Train' },
+    { name: 'Travel – Auto' },
+    { name: 'Travel – Cab' },
     { name: 'Site visit expenses' },
     { name: 'Client meeting & food' },
     { name: 'Lodging' },
@@ -304,7 +309,8 @@ const TABS = [
 const S = { api: null, demo: false, me: null, people: new Map(), settings: { rate_two_wheeler: 0, rate_four_wheeler: 0 }, view: '', filter: 'all', month: '' };
 const personName = id => { const p = S.people.get(id); return p ? (p.full_name || p.email || '—') : '—'; };
 const rate = pk => +(pk === '2w' ? S.settings.rate_two_wheeler : S.settings.rate_four_wheeler) || 0;
-const catOf = name => CONFIG.CATEGORIES.find(k => k.name === name);
+const catOf = name => CONFIG.CATEGORIES.find(k => k.name === name) ||
+  [{'name':'Own vehicle – two-wheeler',perKm:'2w'},{'name':'Own vehicle – four-wheeler',perKm:'4w'}].find(k=>k.name===name);
 
 function niceErr(e) {
   const m = (e && (e.message || e.error_description)) || String(e);
@@ -400,7 +406,7 @@ const here = () => location.origin + location.pathname;
 
 const Sb = {
   c: null,
-  init(url, key) { this.c = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); },
+  init(url, key) { this.c = window.supabase.createClient(url, key, { auth: { storageKey: `sb-${new URL(url).hostname.split(".")[0]}-${portal.role==="admin"?"auth-token":"malani-"+portal.role}`, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); },
   async session() { const { data } = await this.c.auth.getSession(); return data.session; },
   onAuth(cb) { this.c.auth.onAuthStateChange(cb); },
   async signIn(email, password) { await run(this.c.auth.signInWithPassword({ email, password })); },
@@ -408,7 +414,7 @@ const Sb = {
     const d = await run(this.c.auth.signUp({ email: o.email, password: o.password, options: { data: { full_name: o.name, phone: o.phone, requested_portal: portal.role }, emailRedirectTo: here() } }));
     return !!d.session;
   },
-  async signOut() { await this.c.auth.signOut(); },
+  async signOut() { await run(this.c.auth.signOut({scope:'local'})); },
   async resetPassword(email) { await run(this.c.auth.resetPasswordForEmail(email, { redirectTo: here() })); },
   async setPassword(password) { await run(this.c.auth.updateUser({ password })); },
   async me() { const s = await this.session(); if (!s) return null; return run(this.c.from('profiles').select('*').eq('id', s.user.id).maybeSingle()); },
@@ -590,10 +596,11 @@ async function boot() {
   S.api = Sb; S.demo = false;
   let recoveryShown = false;
   const showRecovery = () => { if (!recoveryShown) { recoveryShown = true; setTimeout(newPasswordDialog, 0); } };
-  Sb.onAuth(ev => {
+  Sb.onAuth((ev,session) => {
+    if (!S.demo && ev==='SIGNED_IN' && S.me && session?.user?.id!==S.me.id) {location.reload();return;}
     if (S.demo) return;
     if (ev === 'PASSWORD_RECOVERY') showRecovery();
-    if (ev === 'SIGNED_OUT' && S.me) { S.me = null; showAuth(); }
+    if (ev === 'SIGNED_OUT') { S.me=null; S.people.clear(); S.filter='all'; showAuth(); }
   });
   $('#view').innerHTML = loading();
   try {
@@ -607,11 +614,19 @@ async function boot() {
 async function enter() {
   const me = await S.api.me();
   if (!me) throw new Error('You are signed in, but no profile was found. Make sure supabase_setup.sql has been run in Supabase.');
+  if (!S.demo && me.active && portals[pathFor(me.role)]!==portal) {
+    S.me=null; S.people.clear();
+    await S.api.signOut();
+    const correct=pathFor(me.role);
+    showAuth('in', 'This account belongs to the '+portals[correct].title+' portal. Use the matching link or sign in here with a different account.');
+    const link=document.createElement('a');
+    link.href=correct;
+    link.textContent='Open '+portals[correct].title+' portal';
+    $('#authCard .info').append(document.createElement('br'),link);
+    return;
+  }
   S.me = me;
   if (!me.active) return showPending();
-  if (!S.demo && portals[pathFor(me.role)]!==portal) {
-    location.replace(pathFor(me.role)); return;
-  }
   S.settings = await S.api.settings();
   if (STAFF.includes(me.role)) { const ps = await S.api.people(); S.people = new Map(ps.map(p => [p.id, p])); }
   else S.people = new Map([[me.id, me]]);
@@ -651,7 +666,7 @@ function authForm(mode, msg) {
   const info = msg ? `<p class="info">${esc(msg)}</p>` : '';
   if (mode === 'forgot') return `<h2>Reset your password</h2>${info}<form class="form" data-mode="forgot"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><p class="err" hidden></p><button class="primary" id="a_go">Send reset link</button><button type="button" class="link" data-m="in">Back to sign in</button></form>`;
   if (mode === 'up') return `${seg}${info}<form class="form" data-mode="up"><label>Full name<input id="a_name" required maxlength="80" autocomplete="name"></label><label>Mobile number <span class="opt">optional</span><input id="a_phone" type="tel" maxlength="20" autocomplete="tel"></label><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required minlength="6" autocomplete="new-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign up</button><p class="hint">An existing admin must verify your request and assign your role. Signing up here does not grant ${portal.title.toLowerCase()} access.</p></form>`;
-  return `${seg}${info}<form class="form" data-mode="in"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required autocomplete="current-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign in</button><button type="button" class="link" data-m="forgot">Forgot password?</button></form>`;
+  return `${seg}${info}<form class="form" data-mode="in"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required autocomplete="current-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign in to ${portal.title.toLowerCase()} portal</button><button type="button" class="link" data-m="forgot">Forgot password?</button></form>`;
 }
 
 function showPending() {
@@ -1011,11 +1026,11 @@ function claimForm(existing) {
     ${resub && existing.manager_note ? `<p class="note"><b>Rejected:</b> ${esc(existing.manager_note)}</p>` : ''}
     <form id="cf" class="form">
       <div class="g2"><label>Date of expense<input type="date" id="f_date" required max="${today()}" value="${esc(c.expense_date)}"></label>
-        <label>Category<select id="f_cat">${CONFIG.CATEGORIES.map(k => `<option ${k.name === c.category ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}${known ? '' : `<option selected>${esc(c.category)}</option>`}</select></label></div>
+        <label>Expense head<select id="f_cat">${CONFIG.CATEGORIES.map(k => `<option value="${esc(k.name)}" ${k.name === c.category ? 'selected' : ''}>${k.name==='Other'?'Other (please specify)':esc(k.name)}</option>`).join('')}${known ? '' : `<option selected>${esc(c.category)}</option>`}</select></label></div>
       <div class="g2" id="kmRow" hidden><label>Distance travelled (km)<input type="number" id="f_km" min="0.1" step="0.1" inputmode="decimal" value="${esc(c.km ?? '')}"></label><p class="hint" id="kmHint"></p></div>
       <label>Amount (₹)<input type="number" id="f_amt" min="1" step="0.01" inputmode="decimal" required value="${esc(c.amount)}"></label>
       <label>Site, customer or project <span class="opt">optional</span><input id="f_site" maxlength="120" placeholder="e.g. Patil residence, Vidyanagar" value="${esc(c.site_ref || '')}"></label>
-      <label>What was it for?<textarea id="f_desc" required maxlength="500" rows="3" placeholder="e.g. Fuel for site visit to measure flooring">${esc(c.description)}</textarea></label>
+      <label><span id="descLabel">What was it for?</span><textarea id="f_desc" required maxlength="500" rows="3" placeholder="e.g. Fuel for site visit to measure flooring">${esc(c.description)}</textarea></label>
       <div class="rc"><span class="lbl">Bills and receipts <span class="opt">photo or PDF, up to ${CONFIG.MAX_RECEIPTS}</span></span><div id="rcList" class="rc-list"></div>
         <label class="upl"><input type="file" id="f_files" accept="image/*,application/pdf" multiple hidden>+ Add photo or PDF</label></div>
       <p class="err" hidden></p>
@@ -1024,6 +1039,10 @@ function claimForm(existing) {
     const fDate = $('#f_date'), fCat = $('#f_cat'), fKm = $('#f_km'), fAmt = $('#f_amt'), fSite = $('#f_site'), fDesc = $('#f_desc'), fFiles = $('#f_files');
     const sync = () => {
       const pk = catOf(fCat.value)?.perKm;
+      const other=fCat.value==='Other';
+      $('#descLabel').textContent=other?'Specify the other expense (required)':'What was it for?';
+      fDesc.placeholder=other?'Name the expense and explain its purpose':fCat.value==='Daily allowance'?'Location and purpose of the day’s visit':fCat.value.startsWith('Travel')?'Route and purpose of travel':'Briefly describe the expense';
+      fKm.disabled=!pk;
       $('#kmRow').hidden = !pk; fKm.required = !!pk; fAmt.readOnly = !!pk;
       if (pk) {
         const r = rate(pk);
@@ -1031,7 +1050,7 @@ function claimForm(existing) {
         const km = +fKm.value; fAmt.value = km > 0 && r ? Math.round(km * r * 100) / 100 : '';
       }
     };
-    fCat.onchange = sync; fKm.oninput = sync; sync();
+    fCat.onchange = () => { if(fAmt.readOnly || catOf(fCat.value)?.perKm) fAmt.value=''; sync(); }; fKm.oninput = sync; sync();
     const drawRc = () => {
       $('#rcList').innerHTML = [
         ...keep.map((p, i) => `<span class="rc-item"><span>Bill ${i + 1}${/\.pdf$/i.test(p) ? ' (PDF)' : ''}</span><button type="button" data-k="${i}" aria-label="Remove bill">×</button></span>`),
@@ -1054,7 +1073,7 @@ function claimForm(existing) {
         if (pk && !(+fKm.value > 0)) throw new Error('Enter the distance in km');
         if (!(amount > 0)) throw new Error(pk ? 'The mileage rate is not set yet. Ask the admin.' : 'Enter the amount');
         if (fDate.value > today()) throw new Error('The expense date cannot be in the future');
-        if (!fDesc.value.trim()) throw new Error('Say what the expense was for');
+        if (!fDesc.value.trim()) throw new Error(fCat.value==='Other'?'Specify the other expense before submitting.':'Say what the expense was for');
         if (keep.length + added.length > CONFIG.MAX_RECEIPTS) throw new Error(`Attach up to ${CONFIG.MAX_RECEIPTS} bills`);
         const paths = [];
         for (let i = 0; i < added.length; i++) {
