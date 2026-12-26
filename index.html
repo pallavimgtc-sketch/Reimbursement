@@ -395,19 +395,53 @@ html.fbmode body>*:not(#fbpage){display:none!important}html.fbmode body{padding:
 window.UNI={authed:false,shown:'',draw(){},route(){},ready(c,p){this.authed=true;this.c=c;if(this._go)this._go({c,p});this.draw()},locked(){this.authed=false;this.shown='';const m=document.getElementById('meBtn');if(m)m.hidden=true;this.draw()}};
 { // Operations records are kept in Supabase: table ops_docs, files in the ops-files bucket
 let c=null,P=null;const READY=new Promise(y=>{UNI._go=x=>{c=x.c;P=x.p;y()}});
-const ls=new Set(),tell=p=>ls.forEach(f=>f(p));
+
 const snap=(id,v)=>({id,exists:v!=null,data:()=>v,metadata:{fromCache:false}});
 const er=e=>{const m=String((e&&e.message)||e||'');return{code:/fetch|network|timeout|load failed/i.test(m)?'unavailable':/quota|too large|exceed/i.test(m)?'quota_exceeded':/row-level|permission|denied|not allowed/i.test(m)?'invalid_argument':'local',message:m}};
 const R=async q=>{const{data,error}=await q;if(error)throw er(error);return data};
 const T=()=>c.from('ops_docs');
-const all=async col=>{let rows=[];for(let f=0;;f+=1000){const r=await R(T().select('path,data').like('path',col+'/%').order('path').range(f,f+999));rows=rows.concat(r);if(r.length<1000)break}return{docs:rows.map(r=>snap(r.path.slice(col.length+1),r.data)),metadata:{fromCache:false}}};
-let live=false;const listen=()=>{if(live)return;live=true;c.channel('ops-docs').on('postgres_changes',{event:'*',schema:'public',table:'ops_docs'},x=>tell((x.new&&x.new.path)||(x.old&&x.old.path)||'')).subscribe()};
-const db={collection:col=>({get:()=>all(col),onSnapshot(f,bad){let on=true,t=0;const go=p=>{if(p&&!p.startsWith(col+'/'))return;clearTimeout(t);t=setTimeout(()=>all(col).then(x=>on&&f(x),e=>on&&bad&&bad(e)),p?250:0)};ls.add(go);listen();go();return()=>{on=false;ls.delete(go)}}}),
+/* fast data layer: parallel first load, device copy for instant start, live per-record updates, background refresh */
+const M={},EM={},LAST={},PAGE=1000,IDBN='malani-ops-cache';
+const idb=()=>new Promise((y,n)=>{try{const r=indexedDB.open(IDBN,1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)}catch(e){n(e)}});
+const ck=col=>P.id+'|'+col;
+async function cacheGet(col){try{const d=await idb();return await new Promise(y=>{const q=d.transaction('c').objectStore('c').get(ck(col));q.onsuccess=()=>y(q.result||null);q.onerror=()=>y(null)})}catch{return null}}
+const CT={};function cachePut(col){clearTimeout(CT[col]);CT[col]=setTimeout(async()=>{try{const d=await idb();d.transaction('c','readwrite').objectStore('c').put({rows:[...M[col].entries()],last:LAST[col]||'',at:Date.now()},ck(col))}catch{}},3000)}
+window.__clearOpsCache=async()=>{try{const d=await idb();d.transaction('c','readwrite').objectStore('c').clear()}catch{}};
+async function pages(col){const head=await c.from('ops_docs').select('path',{count:'exact',head:true}).like('path',col+'/%');if(head.error)throw er(head.error);const n=head.count||0,k=Math.max(1,Math.ceil(n/PAGE)),out=new Array(k);let i=0;
+ const worker=async()=>{while(i<k){const j=i++;out[j]=await R(T().select('path,data,updated_at').like('path',col+'/%').order('path').range(j*PAGE,j*PAGE+PAGE-1))}};
+ await Promise.all(Array.from({length:Math.min(6,k)},worker));let rows=out.flat();
+ if(rows.length===PAGE*k){let f=PAGE*k;for(;;f+=PAGE){const r=await R(T().select('path,data,updated_at').like('path',col+'/%').order('path').range(f,f+PAGE-1));rows=rows.concat(r);if(r.length<PAGE)break}}
+ return rows}
+function absorb(col,rows,replace){const m=replace?new Map():M[col]||new Map();for(const r of rows){m.set(r.path.slice(col.length+1),r.data);if(r.updated_at&&r.updated_at>(LAST[col]||''))LAST[col]=r.updated_at}M[col]=m}
+const asSnap=(col,cache)=>({docs:[...M[col]].map(([id,v])=>snap(id,v)),metadata:{fromCache:!!cache}});
+const ET={};function emit(col,cache){clearTimeout(ET[col]);ET[col]=setTimeout(()=>{for(const f of EM[col]||[])f(asSnap(col,cache))},cache?0:120)}
+async function fullLoad(col){const rows=await pages(col);absorb(col,rows,true);emit(col,false);cachePut(col)}
+async function delta(col){if(!M[col]||!LAST[col])return fullLoad(col);let f=0;for(;;f+=PAGE){const r=await R(T().select('path,data,updated_at').like('path',col+'/%').gt('updated_at',LAST[col]).order('updated_at').range(f,f+PAGE-1));if(r.length){absorb(col,r);emit(col,false);cachePut(col)}if(r.length<PAGE)break}}
+async function one(p){const col=p.split('/')[0];if(!M[col])return;const r=await R(T().select('path,data,updated_at').eq('path',p).maybeSingle());if(r)absorb(col,[r]);else M[col].delete(p.slice(col.length+1));emit(col,false);cachePut(col)}
+function applyLive(x){const nw=x.new&&x.new.path?x.new:null,p=(nw&&nw.path)||(x.old&&x.old.path)||'',col=p.split('/')[0];if(!M[col])return;
+ if(x.eventType==='DELETE'){M[col].delete(p.slice(col.length+1));emit(col,false);cachePut(col);return}
+ if(nw&&nw.data!==undefined){absorb(col,[nw]);emit(col,false);cachePut(col)}else one(p).catch(()=>{})}
+let live=false,lastSync=Date.now(),wasDown=false;
+const syncAll=()=>{lastSync=Date.now();for(const col of Object.keys(EM))delta(col).catch(()=>{})};
+const listen=()=>{if(live)return;live=true;
+ c.channel('ops-docs').on('postgres_changes',{event:'*',schema:'public',table:'ops_docs'},applyLive).subscribe(st=>{if(st==='SUBSCRIBED'){if(wasDown)syncAll();wasDown=false}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')wasDown=true});
+ setInterval(()=>{if(document.visibilityState==='visible')syncAll()},120000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastSync>30000)syncAll()});
+ addEventListener('online',syncAll)};
+const tellLocal=(p,v)=>{const col=p.split('/')[0];if(!M[col])return;const id=p.slice(col.length+1);if(v===undefined)M[col].delete(id);else M[col].set(id,v);emit(col,false);cachePut(col)};
+const all=async col=>{if(!M[col])await fullLoad(col);return asSnap(col,false)};
+const db={collection:col=>({get:()=>all(col),onSnapshot(f,bad){const L=EM[col]=EM[col]||new Set();L.add(f);listen();
+  if(M[col])f(asSnap(col,false));else if(L.size===1){cacheGet(col).then(cv=>{if(cv&&!M[col]){M[col]=new Map(cv.rows);LAST[col]=cv.last;emit(col,true)}});
+   fullLoad(col).catch(e=>{if(M[col]&&LAST[col])return;for(const g of EM[col]||[])bad&&bad(e)})}
+  return()=>{L.delete(f)}}}),
  doc:p=>({get:async()=>{const r=await R(T().select('data').eq('path',p).maybeSingle());return snap(p.split('/')[1],r?r.data:undefined)},
-  set:async v=>{await R(T().upsert({path:p,data:v,updated_at:new Date().toISOString()}));tell(p)},
-  delete:async()=>{await R(T().delete().eq('path',p));tell(p)},
-  update:async v=>{await R(c.rpc('ops_merge',{p_path:p,p_patch:v}));tell(p)},
+  set:async v=>{await R(T().upsert({path:p,data:v,updated_at:new Date().toISOString()}));tellLocal(p,v)},
+  delete:async()=>{await R(T().delete().eq('path',p));tellLocal(p,undefined)},
+  update:async v=>{await R(c.rpc('ops_merge',{p_path:p,p_patch:v}));one(p).catch(()=>{})},
   acquire:async o=>({acquired:!!(await R(c.rpc('ops_acquire',{p_path:p,p_holder:o.holder,p_ttl:o.ttlMs||30000})))})})};
+window.__opsLocal=(p,v)=>tellLocal(p,v);
+window.__opsReload=col=>fullLoad(col).catch(()=>{});
+
 const isId=s=>/^[0-9a-f-]{36}$/i.test(s);
 const user={me:async()=>({id:P.id}),isOwner:async()=>P.role==='admin',profiles:async ids=>{const ok=ids.filter(isId);if(!ok.length)return{};const r=await R(c.rpc('staff_names',{ids:ok}));return Object.fromEntries(r.map(x=>[x.id,{name:x.name}]))}};
 const downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return{status:'saved'}}};
@@ -597,7 +631,7 @@ const Sb = {
     const d = await run(this.c.auth.signUp({ email: o.email, password: o.password, options: { data: { full_name: o.name, phone: o.phone }, emailRedirectTo: here() } }));
     return !!d.session;
   },
-  async signOut() { await this.c.auth.signOut(); },
+  async signOut() { try { await window.__clearOpsCache?.(); } catch {} await this.c.auth.signOut(); },
   async resetPassword(email) { await run(this.c.auth.resetPasswordForEmail(email, { redirectTo: here() })); },
   async setPassword(password) { await run(this.c.auth.updateUser({ password })); },
   async me() { const s = await this.session(); if (!s) return null; return run(this.c.from('profiles').select('*').eq('id', s.user.id).maybeSingle()); },
@@ -1097,7 +1131,7 @@ async function viewTeam() {
   };
 }
 
-const OPS_ROLES = ['Director', 'CRM head', 'Field executive', 'Verification and calling', 'Reception', 'Sales', 'Interiors', 'Stores', 'Dispatch', 'Service'];
+const OPS_ROLES = ['Director', 'CRM head', 'Field executive', 'Verification and calling', 'Reception', 'Sales', 'Interiors', 'Stores', 'Dispatch', 'Service', 'Accounts'];
 async function opsRoleMap() { try { const r = await run(Sb.c.from('ops_docs').select('path,data').like('path', 'staff/%')); return Object.fromEntries(r.map(x => [x.path.slice(6), (x.data && x.data.role) || ''])); } catch (e) { return {}; } }
 async function saveOps(id, role) { if (role) await run(Sb.c.from('ops_docs').upsert({ path: 'staff/' + id, data: { role }, updated_at: new Date().toISOString() })); else await run(Sb.c.from('ops_docs').delete().eq('path', 'staff/' + id)); }
 
@@ -1328,9 +1362,9 @@ const dayOf=t=>{const d=new Date(t);return [d.getFullYear(),d.getMonth()+1,d.get
 const fd=d=>d?new Date(d+'T12:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:d.slice(0,4)===day().slice(0,4)?undefined:'numeric'}):'',ft=t=>new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const inr=p=>'₹'+(p/100).toLocaleString('en-IN',{maximumFractionDigits:2}),num=x=>(+x||0).toLocaleString('en-IN');
 const DEPT=['Tiles','Granite','Kitchen and wardrobe','Windows','Furnishings','Sanitaryware'],STAGE=['Planning','Foundation','Structure','Plastering','Flooring','Finishing','Renovation'],REF=['Field executive','Architect','Engineer','Builder','Contractor','Past customer','Walk-in'],SHOW=['Hubli','Mishrikoti'];
-const ROLES={Director:'*',"CRM head":['newSite','editSite','call','book','miss','task','opt','approve','lost','follow','newCase','closeCase','reopen','cancelOrder'],"Field executive":['newSite','task'],"Verification and calling":['call','book','miss','task','opt'],Reception:['newSite','book','checkin'],Sales:['editSite','quote','line','unline','qty','terms','submit','revise','accept','lost','follow','addOpp','task','book','amend','unamend'],Interiors:['design','dapprove','release','ready','install','fix','fixDone','sign','quote','line','unline','qty','terms','submit','revise','accept','addOpp','lost','follow','task','amend','unamend'],Stores:['stock','reserve','task','skuPhoto'],Dispatch:['ship','receive'],Service:['newCase','closeCase','reopen','task']};
+const ROLES={Director:'*',"CRM head":['newSite','editSite','call','book','miss','task','opt','approve','lost','follow','newCase','closeCase','reopen','cancelOrder'],"Field executive":['newSite','task'],"Verification and calling":['call','book','miss','task','opt'],Reception:['newSite','book','checkin'],Sales:['editSite','quote','line','unline','qty','terms','submit','revise','accept','lost','follow','addOpp','task','book','amend','unamend'],Interiors:['design','dapprove','release','ready','install','fix','fixDone','sign','quote','line','unline','qty','terms','submit','revise','accept','addOpp','lost','follow','task','amend','unamend'],Stores:['stock','reserve','task','skuPhoto'],Accounts:['task','fb','fbPick'],Dispatch:['ship','receive'],Service:['newCase','closeCase','reopen','task']};
 const TEAM={"Field executive":'Field',"Verification and calling":'Calling',Sales:'Sales',Interiors:'Interiors',Stores:'Stores',Dispatch:'Dispatch',Service:'Service',Reception:'Reception'};
-for(const[r,a]of Object.entries({'CRM head':['setTarget','picks','fb','fbPick','cat','renamePerson','moveCust','uploadC','geo','fu','owners','lead','feFu','addDoc','docFu','share','wb','touch'],'Field executive':['picks','photo','fb','fbPick','cat','geo','fu','lead','feFu','share','addDoc','wb','touch'],'Verification and calling':['fb','fbPick','cat','geo','fu','lead','docFu','share','wb','touch'],Reception:['picks','fb','fbPick','cat','geo','lead','share','wb'],Sales:['picks','fb','fbPick','cat','geo','fu','lead','feFu','addDoc','docFu','share','wb','touch'],Interiors:['lead','feFu','addDoc','docFu','share','wb','touch'],Stores:['wb'],Dispatch:['wb'],Service:['share','wb']}))if(Array.isArray(ROLES[r]))ROLES[r].push(...a);
+for(const[r,a]of Object.entries({'CRM head':['setTarget','picks','fb','fbPick','cat','renamePerson','moveCust','uploadC','geo','fu','owners','lead','feFu','addDoc','docFu','share','wb','touch'],'Field executive':['picks','photo','fb','fbPick','cat','geo','fu','lead','feFu','share','addDoc','wb','touch'],'Verification and calling':['fb','fbPick','cat','geo','fu','lead','docFu','share','wb','touch'],Reception:['picks','fb','fbPick','cat','geo','lead','share','wb'],Sales:['picks','fb','fbPick','cat','geo','fu','lead','feFu','addDoc','docFu','share','wb','touch'],Interiors:['lead','feFu','addDoc','docFu','share','wb','touch'],Stores:['wb'],Accounts:['wb','share'],Dispatch:['wb'],Service:['share','wb']}))if(Array.isArray(ROLES[r]))ROLES[r].push(...a);
 let role='',real='',viewAs='',db=null,user=null,assets=null,dl=null,me={id:null,owner:false},booted=false,loaded=false,fresh=false,loadErr='',last=null,cur=null,N={},asked={};
 const nm=l=>(l.by&&N[l.by])||l.who||'Staff';
 const can=a=>ROLES[role]==='*'||!!ROLES[role]?.includes(a),B=(a,l,x='',c='')=>can(a)?`<button data-a="${a}" data-x="${esc(x)}" class="${c}">${l}</button>`:'';
@@ -1553,7 +1587,7 @@ function masterPlan(list){const byId={},byPA={};vals(S.sites).forEach(s=>{if(s.e
   if(ex){const s=clone(ex);Object.assign(s,{name:o.name,phone:phone.length===10?phone:s.phone,address:addr||s.address,town:town||s.town,erp:{...(s.erp||{}),...erp}});if(canon(s)===canon(ex)){skip++;continue}s.log[uid()]={t:Date.now(),by:me.id,who:real,what:'Updated from customer master'};out.push(s);upd++;byId[o.id]=s}
   else{const id=o.id?'cu'+o.id.toLowerCase().replace(/[^a-z0-9]/g,''):uid()+(n++);const s=blank({id,name:o.name,phone:phone.length===10?phone:'',town:town||'Not given',address:addr||'Not given',stage:'',fe:o.attendee||o.createdBy||'Imported',refType:'Past customer',refParty:o.group||o.ref||'Customer master',verify:'verified',created:erpTime(o.createdTime)||Date.now(),erp});s.log[uid()]={t:Date.now(),by:me.id,who:real,what:'Imported from customer master'};out.push(s);add++;if(o.id)byId[o.id]=s}}
  return{out,add,upd,skip}}
-async function masterSave(plan){const c=UNI.c;for(let i=0;i<plan.out.length;i+=400){const part=plan.out.slice(i,i+400),t=new Date().toISOString();const{error}=await c.from('ops_docs').upsert(part.map(s=>({path:'sites/'+s.id,data:s,updated_at:t})));if(error)return`${num(i)} customers saved, then it stopped: ${error.message}`;part.forEach(s=>S.sites[s.id]=s);$('hint').textContent=`Saved ${num(Math.min(i+400,plan.out.length))} of ${num(plan.out.length)} customers…`}}
+async function masterSave(plan){const c=UNI.c;for(let i=0;i<plan.out.length;i+=400){const part=plan.out.slice(i,i+400),t=new Date().toISOString();const{error}=await c.from('ops_docs').upsert(part.map(s=>({path:'sites/'+s.id,data:s,updated_at:t})));if(error)return`${num(i)} customers saved, then it stopped: ${error.message}`;part.forEach(s=>{S.sites[s.id]=s;window.__opsLocal?.('sites/'+s.id,s)});$('hint').textContent=`Saved ${num(Math.min(i+400,plan.out.length))} of ${num(plan.out.length)} customers…`}}
 const ERPF=[['id','Customer Id'],['type','Type'],['group','Customer group'],['salesType','Sales type'],['email','Email'],['gst','GST no'],['pan','PAN'],['area','Area'],['pincode','Pincode'],['state','State'],['balance','Balance'],['status','Status'],['attendee','Attendee'],['ref','Reference']];
 const erpCard=e=>`<section><h2>Customer master</h2><div class="card"><div class="mini">${ERPF.filter(([k])=>e[k]).map(([k,l])=>`<span><small>${l}</small> <b>${esc(e[k])}</b></span>`).join('')}</div>${e.createdTime?`<small>Created ${esc(e.createdTime)}${e.createdBy?' by '+esc(e.createdBy):''}${e.updatedTime?'. Last updated '+esc(e.updatedTime):''}</small>`:''}</div></section>`;
 /* CRM layer: field names, dropdowns and rules follow the MGTC CRM handover workbook (V1 sheets) */
@@ -1701,7 +1735,7 @@ const custType=s=>{const g=String(s.erp?.group||'')+' '+String(s.erp?.salesType|
 const crmFor=s=>{const inv=vals(s.docs).some(d=>d.kind==='Invoice');return{Lead_Type:'Existing Lead',Lead_Status:'Closed',Lead_Stage:inv?'Order Confirmed':'Contacted',Customer_Type:custType(s),Email:s.erp?.email||'',Area_Locality:s.erp?.area||'',Assigned_FE:s.fe||'',Product_Category:vals(s.opps).map(o=>o.dept).join(', '),Requirement:'',feTouch:0,connected:Date.now()}};
 let connecting=false;
 async function connectAll(){if(connecting||real!=='Director'||!fresh||!UNI.c)return;const todo=vals(S.sites).filter(s=>!s.crm&&!outbox()[s.id]);if(!todo.length)return;connecting=true;let n=0;
- try{for(let i=0;i<todo.length;i+=400){const part=todo.slice(i,i+400).map(s=>{const z=clone(s);z.crm=crmFor(z);z.log=z.log||{};z.log[uid()]={t:Date.now(),by:me.id,who:real,what:'Connected to the CRM as a past customer'};return z}),t=new Date().toISOString();const{error}=await UNI.c.from('ops_docs').upsert(part.map(z=>({path:'sites/'+z.id,data:z,updated_at:t})));if(error)throw error;part.forEach(z=>S.sites[z.id]=z);n+=part.length}toast(num(n)+' customers connected to the CRM')}catch(e){toast('Could not connect all customers: '+(e.message||e))}finally{connecting=false;draw()}}
+ try{for(let i=0;i<todo.length;i+=400){const part=todo.slice(i,i+400).map(s=>{const z=clone(s);z.crm=crmFor(z);z.log=z.log||{};z.log[uid()]={t:Date.now(),by:me.id,who:real,what:'Connected to the CRM as a past customer'};return z}),t=new Date().toISOString();const{error}=await UNI.c.from('ops_docs').upsert(part.map(z=>({path:'sites/'+z.id,data:z,updated_at:t})));if(error)throw error;part.forEach(z=>window.__opsLocal?.('sites/'+z.id,z));part.forEach(z=>S.sites[z.id]=z);n+=part.length}toast(num(n)+' customers connected to the CRM')}catch(e){toast('Could not connect all customers: '+(e.message||e))}finally{connecting=false;draw()}}
 const custStats=s=>{const inv=vals(s.docs).filter(d=>d.kind==='Invoice').sort((a,b)=>a.date<b.date?1:-1);return{n:inv.length,v:sum(inv,d=>d.final),last:inv[0]?.date||'',repeat:inv.length>1||(!!s.erp&&inv.length>0)}};
 /* Marketing spend: company-wide, owner only (stored under mkt/, readable only by admins) */
 const MKT_ACT=[['Instagram / Facebook ads','Instagram'],['Google ads and search','Google'],['WhatsApp campaigns','WhatsApp'],['Architect and contractor meets','Architect'],['Referral rewards','Referral'],['Field marketing and canopies','Field Visit'],['Showroom events and offers','Walk-in'],['Hoardings and banners',''],['Newspaper and print',''],['Radio and cable TV',''],['Exhibitions and trade fairs',''],['Influencers',''],['Brochures, catalogues and samples',''],['Website and SEO','Google'],['Other','']];
@@ -1761,9 +1795,9 @@ function fieldPlan(fl){const byPhone={};vals(S.sites).forEach(s=>{const p=digits
   else{const t0=created?new Date(created+'T10:00').getTime():Date.now(),z=blank({id:'fl'+ph,name:o._nm,phone:ph,town:xs(o.city)||'Not given',address:xs(o.address)||xs(o.city)||'Not given',stage:xs(o.building),fe:fe||'Imported',refType:'Field Visit',refParty:'',verify:/done|verified/i.test(verif)?'verified':'pending',created:t0});
    z.crm={...crm,Lead_Type:'New Lead',feTouch:t0};z.opps.o0={dept:'Tiles',state:lost?'lost':'open',owner:fe,next:next||day(7)};z.log[uid()]={t:t0,by:me.id,who:real,what:'Imported from field lead sheet '+o.sheet};logs(z,t0);if(next&&!lost)addT(z,'fnext','Calling','Follow-up call',next,'',true);out.push(z);add++}}
  return{out,add,upd,skip}}
-async function deleteAllCustomers(){const c=UNI.c;let r=await c.from('ops_docs').delete().like('path','sites/%');if(r.error)return r.error.message;r=await c.from('ops_docs').delete().like('path','wb/%').neq('data->>site','');if(r.error)return r.error.message;S.sites={};for(const[k,v]of Object.entries(S.wb))if(v.site)delete S.wb[k];setBox({});draw()}
+async function deleteAllCustomers(){const c=UNI.c;let r=await c.from('ops_docs').delete().like('path','sites/%');if(r.error)return r.error.message;r=await c.from('ops_docs').delete().like('path','wb/%').neq('data->>site','');if(r.error)return r.error.message;S.sites={};window.__opsReload?.('sites');window.__opsReload?.('wb');for(const[k,v]of Object.entries(S.wb))if(v.site)delete S.wb[k];setBox({});draw()}
 /* simple navigation */
-const PRIMARY={Director:['today','customers','pipeline','crm','claims'],'CRM head':['today','customers','pipeline','crm','claims'],'Field executive':['today','customers','claims'],'Verification and calling':['today','customers','crm','claims'],Reception:['today','customers','claims'],Sales:['today','customers','pipeline','claims'],Interiors:['today','customers','crm','claims'],Stores:['today','stock','deliveries','claims'],Dispatch:['today','deliveries','claims'],Service:['today','service','customers','claims']};
+const PRIMARY={Director:['today','customers','pipeline','crm','claims'],'CRM head':['today','customers','pipeline','crm','claims'],'Field executive':['today','customers','claims'],'Verification and calling':['today','customers','crm','claims'],Reception:['today','customers','claims'],Sales:['today','customers','pipeline','claims'],Interiors:['today','customers','crm','claims'],Stores:['today','stock','deliveries','claims'],Dispatch:['today','deliveries','claims'],Service:['today','service','customers','claims'],Accounts:['today','customers','crm','claims']};
 const NAVL={today:['Home','🏠','Your work for today'],customers:['Customers','👥','Find, add and update customers'],pipeline:['Pipeline','📊','Leads by stage and the monthly target'],crm:['CRM','🗂️','Alerts, field team, interiors, payments, feedback'],marketing:['Marketing','💰','Spend and returns, owner only'],stock:['Stock','📦','Batches, reservations and shortages'],deliveries:['Deliveries','🚚','Ready to send, on the road, received'],service:['Service','🛠️','Complaints and service cases'],reports:['Reports','📈','Orders, quotes and team work'],data:['Data','🗄️','Your uploaded tables'],claims:['Claims','🧾','Expense bills and payments'],setup:['Setup','⚙️','Company, rules, imports and team'],more:['More','☰','Everything else']};
 const navLbl=n=>NAVL[n]?.[0]||n[0].toUpperCase()+n.slice(1);
 const navShow=(nav,k)=>{const p=(PRIMARY[role]||['today','customers','claims']).filter(n=>nav.includes(n)),rest=nav.filter(n=>!p.includes(n));return[...p,...(k&&rest.includes(k)?[k]:[]),...(rest.length?['more']:[])]};
@@ -1859,7 +1893,7 @@ function locNudge(){if(!['Director','CRM head','Verification and calling','Recep
 let TEAMD=null,TEAMERR='',TEAMBUSY=false;
 const canTeam=()=>real==='Director'||role==='CRM head'||['manager','admin'].includes(UNI.crole?.());
 async function loadTeam(){if(TEAMBUSY)return;TEAMBUSY=true;try{TEAMD=await UNI.fn({action:'team'});TEAMERR=''}catch(e){TEAMERR=e?.message||'Could not load the team.'}TEAMBUSY=false;draw()}
-const OPSR=['Director','CRM head','Field executive','Verification and calling','Reception','Sales','Interiors','Stores','Dispatch','Service'];
+const OPSR=['Director','CRM head','Field executive','Verification and calling','Reception','Sales','Interiors','Stores','Dispatch','Service','Accounts'];
 function teamView(){if(!canTeam())return'<p>Only the owner, managers and CRM heads can see the team.</p>';
  if(!TEAMD&&!TEAMERR){loadTeam();return'<h2>Team</h2><p>Loading the team…</p>'}
  if(TEAMERR)return`<h2>Team</h2><p class="bad">${esc(TEAMERR)}</p><button data-teamre="1">Try again</button>`;
