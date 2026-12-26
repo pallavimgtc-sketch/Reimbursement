@@ -19,7 +19,7 @@ button{min-height:44px;padding:7px 14px;border:1px solid var(--mut);border-radiu
 </style>
 <style>
 #rb{--panel:var(--stone);--mute:var(--mut);--acc:var(--red);--soft:light-dark(#fbf6f5,#211719);--sb:light-dark(#f6e7bf,#3d3214);--sf:light-dark(#7a5a0c,#f0d48a);--ab:light-dark(#dbe7f3,#16304a);--af:light-dark(#1d4a74,#a9cbef);--pb:light-dark(#d9eeec,#123331);--pf:light-dark(#0b6e6a,#5fd0c8);--rb:light-dark(#f7dcd5,#45190f);--rf:light-dark(#a32a14,#ffab98);padding-block:22px 90px}
-#rb[hidden]{display:none}
+#rb[hidden]{display:none}#rb.off{padding:0}#rb.off>#rbsub,#rb.off>#rbview,#rb.off>#demoBar{display:none}
 #rb h3{font-size:15px;margin:22px 0 8px}
 #rb :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #rb pre,#rb .scroll{overflow-x:auto}
@@ -633,11 +633,11 @@ async function boot() {
     $('#rbview').innerHTML = `<section class="card narrow"><h1>Could not load</h1><p class="lead">The Supabase library did not load. Check your internet connection and reload the page.</p></section>`;
     return;
   }
-  const recovery = /type=recovery/.test(location.hash);
+  const recovery = /type=(recovery|invite|magiclink)/.test(location.hash), invited = /type=(invite|magiclink)/.test(location.hash);
   try { Sb.init(cfg.url, cfg.key); } catch (e) { return showSetup('Those project details did not work: ' + niceErr(e)); }
   S.api = Sb; S.demo = false;
   let recoveryShown = false;
-  const showRecovery = () => { if (!recoveryShown) { recoveryShown = true; setTimeout(newPasswordDialog, 0); } };
+  const showRecovery = () => { if (!recoveryShown) { recoveryShown = true; setTimeout(() => newPasswordDialog(invited), 0); } };
   Sb.onAuth(ev => {
     if (S.demo) return;
     if (ev === 'PASSWORD_RECOVERY') showRecovery();
@@ -732,8 +732,8 @@ function showSetup(msg) {
   $('#demoBtn').onclick = startDemo;
 }
 
-function newPasswordDialog() {
-  openDialog(`<div class="dh"><h2>Set a new password</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+function newPasswordDialog(inv) {
+  openDialog(`<div class="dh"><h2>${inv ? 'Welcome! Choose your password' : 'Set a new password'}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
     <form id="np" class="form"><label>New password<input type="password" id="np_pw" minlength="6" required autocomplete="new-password"></label><p class="err" hidden></p><div class="acts"><button class="primary" id="np_go">Save password</button></div></form>`, () => {
     $('#np').onsubmit = e => { e.preventDefault(); busy($('#np_go'), async () => { await S.api.setPassword($('#np_pw').value); closeDialog(); toast('Password updated'); if (!S.me) await enter(); }); };
   });
@@ -914,14 +914,14 @@ async function viewTeam() {
   const pend = ps.filter(p => !p.active);
   const opsSel = p => p.role === 'admin' ? '<span class="mute">Director (admin)</span>' : `<select data-ops aria-label="Operations role">${['', ...OPS_ROLES].map(r => `<option value="${esc(r)}" ${(opr[p.id] || '') === r ? 'selected' : ''}>${r || 'No access'}</option>`).join('')}</select>`;
   const roleSel = p => `<select data-f="role" aria-label="Role" ${p.id === S.me.id ? 'disabled' : ''}>${ROLES.map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
-  v.innerHTML = `<div class="head"><div><h1>Team</h1><p class="sub">Give new sign-ups access, and choose each person's role for claims and for operations.</p></div></div>
-    <div id="team">
+  v.innerHTML = `<div class="head"><div><h1>Team</h1><p class="sub">Invite people by email, give new sign-ups access, and choose each person's role for claims and for operations.</p></div>${S.demo?'':'<button type="button" class="primary big" id="invBtn">+ Invite people</button>'}</div>
+    <div id="team"><section class="panel" id="invPanel" hidden></section>
     ${pend.length ? `<section class="panel warn"><h2>Waiting for access · ${pend.length}</h2>${pend.map(p => `<div class="prow" data-u="${esc(p.id)}"><span><b>${esc(p.full_name || '(no name)')}</b><small>${esc(p.email || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</small></span>${roleSel(p).replace('data-f="role"', 'data-pick')}<button type="button" class="primary" data-on>Give access</button></div>`).join('')}</section>` : ''}
     <section class="panel"><h2>Everyone · ${ps.length}</h2><div class="scroll"><table class="tbl stack"><thead><tr><th>Name</th><th>Contact</th><th>Department</th><th>Claims role</th><th>Operations role</th><th>Access</th></tr></thead><tbody>${ps.map(p => `<tr data-u="${esc(p.id)}"><td><b>${esc(p.full_name || '(no name)')}</b>${p.id === S.me.id ? ' <span class="mute">(you)</span>' : ''}${p.employee_code ? `<br><span class="mute small">${esc(p.employee_code)}</span>` : ''}</td><td>${esc(p.email || '')}${p.phone ? `<br><span class="mute small">${esc(p.phone)}</span>` : ''}</td><td><input data-f="department" value="${esc(p.department || '')}" placeholder="—" aria-label="Department" maxlength="60"></td><td>${roleSel(p)}</td><td>${opsSel(p)}</td><td><label class="tog"><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''} ${p.id === S.me.id ? 'disabled' : ''}> ${p.active ? 'Active' : 'No access'}</label></td></tr>`).join('')}</tbody></table></div></section>
     <div class="two"><section class="panel"><h2>Mileage rates</h2><form id="rates" class="form"><div class="g2"><label>Two-wheeler, ₹ per km<input type="number" id="r2" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_two_wheeler)}"></label><label>Four-wheeler, ₹ per km<input type="number" id="r4" min="0" step="0.01" inputmode="decimal" value="${esc(S.settings.rate_four_wheeler)}"></label></div><p class="hint">Used to work out own-vehicle claims from the distance. The starting values are placeholders; set your company's own rates.</p><p class="err" hidden></p><div class="acts"><button class="primary" id="rsave">Save rates</button></div></form></section>
     <section class="panel"><h2>Who can do what</h2><dl class="dl roles"><dt>Employee</dt><dd>Submits and tracks their own claims.</dd><dt>Manager</dt><dd>Also approves or rejects other people's claims, and sees reports.</dd><dt>Accounts</dt><dd>Also records payments for approved claims, and sees reports.</dd><dt>Admin</dt><dd>Everything, plus team access and mileage rates. Admins are Directors in operations.</dd><dt>Operations role</dt><dd>Decides which parts of operations a person works in: Sales, Stores, Dispatch and so on. No access hides operations for them.</dd></dl></section></div>
     </div>`;
-  const team = $('#team');
+  const team = $('#team');const ib=$('#invBtn');if(ib)ib.onclick=()=>inviteDialog();loadInvites();
   const save = async (id, f) => {
     try { const p = await S.api.updateProfile(id, f); S.people.set(id, { ...S.people.get(id), ...p }); toast('Saved'); return true; }
     catch (e) { toast(niceErr(e), true); viewTeam(); return false; }
@@ -951,6 +951,31 @@ async function viewTeam() {
 const OPS_ROLES = ['Director', 'CRM head', 'Field executive', 'Verification and calling', 'Reception', 'Sales', 'Interiors', 'Stores', 'Dispatch', 'Service'];
 async function opsRoleMap() { try { const r = await run(Sb.c.from('ops_docs').select('path,data').like('path', 'staff/%')); return Object.fromEntries(r.map(x => [x.path.slice(6), (x.data && x.data.role) || ''])); } catch (e) { return {}; } }
 async function saveOps(id, role) { if (role) await run(Sb.c.from('ops_docs').upsert({ path: 'staff/' + id, data: { role }, updated_at: new Date().toISOString() })); else await run(Sb.c.from('ops_docs').delete().eq('path', 'staff/' + id)); }
+
+async function fnCall(body){const{data,error}=await Sb.c.functions.invoke('invite-user',{body});if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m}catch(e){}throw new Error(/Failed to send|fetch/i.test(m)?'Could not reach the invite service. Check your internet connection.':m)}if(data&&data.error)throw new Error(data.error);return data}
+function inviteMsg(name,link){return`Hello ${name||''},\n\nYou are invited to join Malani Operations, the work app of ${CONFIG.COMPANY}.\n\nOpen this link to choose your password and sign in:\n${link}\n\nThe link works once and expires soon. If it has expired, ask us for a new one.\n\nAfter that, open the app any time from the same address and sign in with this email.`}
+function inviteDialog(pre){const p=pre||{};openDialog(`<div class="dh"><div><small class="mute">Team and access</small><h2>${p.email?'Send a new invite link':'Invite someone'}</h2></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+ <form id="invf" class="form"><label>Work email<input type="email" id="i_email" required value="${esc(p.email||'')}" ${p.email?'readonly':''}></label>
+ ${p.email?'':`<div class="g2"><label>Full name<input id="i_name" maxlength="80"></label><label>Mobile <span class="opt">for sending by WhatsApp</span><input id="i_phone" type="tel" maxlength="20"></label></div>
+ <label>Department or branch <span class="opt">optional</span><input id="i_dept" maxlength="60"></label>
+ <div class="g2"><label>Claims role<select id="i_role">${ROLES.map(r=>`<option value="${r}">${ROLE_LABEL[r]}</option>`).join('')}</select></label><label>Operations role<select id="i_ops"><option value="">No access</option>${OPS_ROLES.map(r=>`<option ${r==='Sales'?'selected':''}>${esc(r)}</option>`).join('')}</select></label></div>`}
+ <p class="hint">They get access straight away with these roles. You send them the invite link by WhatsApp or email in the next step.</p><p class="err" hidden></p>
+ <div class="acts"><button type="button" class="ghost" data-close>Cancel</button><button class="primary" id="i_go">${p.email?'Make a new link':'Create invite'}</button></div></form>`,()=>{
+  $('#invf').onsubmit=e=>{e.preventDefault();busy($('#i_go'),async()=>{const v={email:$('#i_email').value.trim(),redirectTo:here()};if(!p.email){Object.assign(v,{name:$('#i_name').value.trim(),phone:$('#i_phone').value.trim(),department:$('#i_dept').value.trim(),role:$('#i_role').value,opsRole:$('#i_ops').value})}
+   const r=await fnCall(v);inviteResult(v.name||p.name||'',v.email,v.phone||'',r.link,r.resent)})}})}
+function inviteResult(name,email,phone,link,resent){const msg=inviteMsg(name.split(' ')[0],link),ph=String(phone).replace(/\D/g,'').slice(-10);
+ openDialog(`<div class="dh"><div><small class="mute">${esc(email)}</small><h2>${resent?'New link ready':'Invite created'}</h2></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+ <p class="note" style="background:var(--ab);color:var(--af)">Send this message now. The link works once and expires in about an hour.</p>
+ <label>Message<textarea id="i_msg" rows="9">${esc(msg)}</textarea></label>
+ <div class="acts" style="justify-content:flex-start">${ph.length===10?`<button type="button" class="primary" id="i_wa">Open in WhatsApp</button>`:''}<button type="button" class="ghost" id="i_mail">Open email</button><button type="button" class="ghost" id="i_copy">Copy message</button><button type="button" class="ghost" id="i_link">Copy link only</button></div>
+ <div class="acts"><button type="button" class="primary" data-close>Done</button></div>`,d=>{
+  const cp=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch(e){$('#i_msg').select();toast('Select the text and copy it')}};
+  const go=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()};
+  if($('#i_wa'))$('#i_wa').onclick=()=>go('https://wa.me/91'+ph+'?text='+encodeURIComponent($('#i_msg').value));
+  $('#i_mail').onclick=()=>{location.href='mailto:'+email+'?subject='+encodeURIComponent('Your invite to Malani Operations')+'&body='+encodeURIComponent($('#i_msg').value)};
+  $('#i_copy').onclick=()=>cp($('#i_msg').value,'Message copied');$('#i_link').onclick=()=>cp(link,'Link copied')});
+ if(S.view==='claims-team')viewTeam()}
+async function loadInvites(){const box=$('#invPanel');if(!box||S.demo)return;try{const r=await fnCall({action:'list'});const u=(r.users||[]).sort((a,b)=>(b.invited_at||'')>(a.invited_at||'')?1:-1);box.hidden=!u.length;box.innerHTML=`<h2>Invited, not joined yet · ${u.length}</h2>${u.map(x=>`<div class="prow"><span><b>${esc(x.email)}</b><small>Invited ${x.invited_at?fmtTs(x.invited_at):''}</small></span><span></span><button type="button" class="ghost" data-resend="${esc(x.email)}">New link</button></div>`).join('')}`;box.onclick=e=>{const b=e.target.closest('[data-resend]');if(b)inviteDialog({email:b.dataset.resend})}}catch(e){box.hidden=false;box.innerHTML=`<p class="mute">Could not load pending invites: ${esc(niceErr(e))}</p>`}}
 const VIEWS = { claims: viewMine, 'claims-approvals': viewApprovals, 'claims-payments': viewPayments, 'claims-reports': viewReports, 'claims-team': viewTeam };
 
 /* ======================================================================
@@ -1646,7 +1671,7 @@ function draw(){if(S.set.cfg)Object.assign(WB,S.set.cfg);real=me.owner?'Director
  $('nav').innerHTML=(g?(UNI.authed?['claims']:[]):nav).map(n=>`<a href="#${n}" ${n===k?'aria-current="page"':''}>${n==='crm'?'CRM':n[0].toUpperCase()+n.slice(1)}</a>`).join('');$('nav').querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});$('hb').innerHTML=!g&&can('newSite')?'<button data-a="newSite">New site visit</button>':'';
  if(a!=='role')$('whoami').innerHTML=g?'':real==='Director'?`<label for="role">View as <select id="role">${Object.keys(ROLES).map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label>`:esc((N[me.id]?N[me.id]+', ':'')+real);
  const note=g?'':pend?`${pend} visit${pend>1?'s':''} waiting to be sent. Keep this page open until you are online.`:!fresh?'Showing the last saved copy. Connecting for the latest records…':loadErr?'The connection was lost. Reload the page to see the latest records.':'';$('mode').hidden=!note;$('modein').textContent=note;
- const inC=h.startsWith('claims');$('main').hidden=!UNI.authed||inC;$('rb').hidden=UNI.authed&&!inC;if(UNI.authed&&inC){if(UNI.shown!==h){UNI.shown=h;UNI.route()}}else UNI.shown='';
+ const inC=h.startsWith('claims');$('main').hidden=!UNI.authed||inC;$('rb').hidden=false;$('rb').classList.toggle('off',UNI.authed&&!inC);if(UNI.authed&&inC){if(UNI.shown!==h){UNI.shown=h;UNI.route()}}else UNI.shown='';
  if(!$('main').hidden)$('main').innerHTML=g||(h.startsWith('site-')?site(h.slice(5)):(h.startsWith('data-')?dataView(h.slice(5)):h.startsWith('crm')?crmHub(h.slice(4)):V[k]()));
  if((a==='fq'||a==='sq')&&$(a)){$(a).focus();try{$(a).setSelectionRange(p,p)}catch{}}
  if(lastH!==h){scrollTo(0,0);lastH=h}names()}
