@@ -5,9 +5,10 @@
 <link rel="apple-touch-icon" href="/m192.png">
 <meta name="theme-color" content="#7a1f2b">
 <style>.malani-installed [data-malani-install]{display:none!important}</style>
-<script src="/install-malani.js"></script>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0">
+<script defer src="/install-malani.js"></script>
 <meta name="claude:search" content="Customer database, operations and expense claims app for a tiles, granite and interiors company. Staff sign in and record sites, calls, showroom visits, quotes, orders, stock, deliveries, kitchen designs and service cases, and submit expense claims for approval and payment. Deep granite-red header, white work lists and progress strips. Also known as a CRM, order tracker or staff reimbursement portal.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#181113);--ink:light-dark(#241619,#f6ecec);--mut:light-dark(#6b5558,#bda7aa);--stone:light-dark(#f5ebea,#281c1f);--line:light-dark(#e2d1d0,#43313a);--red:light-dark(#7a1f2b,#5d1620);--link:light-dark(#8a2331,#ff9fa9);--go:light-dark(#0b6e6a,#5fd0c8);--goink:light-dark(#fff,#08211f);--bad:light-dark(#b3261e,#ff9a8f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -388,7 +389,18 @@ html.fbmode body>*:not(#fbpage){display:none!important}html.fbmode body{padding:
 <div id="rb" class="w">
   <div id="rbsub" hidden><div id="rbnav" class="rbnav" aria-label="Claims sections"></div></div>
   <div class="demo" id="demoBar" hidden><div class="wrap"><span>Demo with sample data. Nothing is saved.</span><label>View as <select id="demoAs"></select></label><button id="exitDemo" type="button">Exit demo</button></div></div>
-  <div id="rbview"><p class="loading">Loading…</p></div>
+  <div id="rbview"><p class="loading">Connecting to Malani…</p></div>
+  <script>
+  setTimeout(()=>{
+    const el=document.querySelector('#rbview > .loading');
+    if(el && !window.UNI?.authed){
+      const retry=document.createElement('button');
+      retry.type='button';retry.textContent='Reload';retry.onclick=()=>location.reload();
+      el.textContent='Still connecting. Check your internet connection. ';
+      el.append(retry);
+    }
+  },9000);
+  </script>
   <dialog id="rbdlg" aria-label="Details"></dialog>
   <dialog id="rbask" aria-label="Confirm"></dialog>
   <div class="toast" id="rbtoast" role="status" aria-live="polite"></div>
@@ -594,7 +606,15 @@ const here = () => location.origin + location.pathname;
 
 const Sb = {
   c: null,
-  init(url, key) { this.c = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); },
+  init(url, key) { this.c = window.supabase.createClient(url, key, { global: {fetch: async (url,opts={})=>{
+    if(!['GET','HEAD'].includes(opts.method || 'GET') || !String(url).includes('/rest/v1/')) return fetch(url,opts);
+    const ctl=new AbortController(), stop=()=>ctl.abort(), signal=opts.signal;
+    if(signal?.aborted) stop();
+    signal?.addEventListener('abort',stop,{once:true});
+    const timer=setTimeout(stop,20000);
+    try{return await fetch(url,{...opts,signal:ctl.signal})}
+    finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
+  }}, auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); },
   async session() { const { data } = await this.c.auth.getSession(); return data.session; },
   onAuth(cb) { this.c.auth.onAuthStateChange(cb); },
   async signIn(email, password) { await run(this.c.auth.signInWithPassword({ email, password })); },
@@ -768,7 +788,7 @@ async function boot() {
   if (!cfg) return showSetup();
   if (!window.supabase || !window.supabase.createClient) {
     hideShell();
-    $('#rbview').innerHTML = `<section class="card narrow"><h1>Could not load</h1><p class="lead">The Supabase library did not load. Check your internet connection and reload the page.</p></section>`;
+    $('#rbview').innerHTML = `<section class="card narrow"><h1>Could not load</h1><p class="lead">The Supabase library did not load. Check your internet connection and reload the page.</p><button type="button" onclick="location.reload()">Reload</button></section>`;
     return;
   }
   const recovery = /type=(recovery|invite|magiclink)/.test(location.hash), invited = /type=(invite|magiclink)/.test(location.hash);
@@ -795,10 +815,13 @@ async function enter() {
   if (!me) throw new Error('You are signed in, but no profile was found. Make sure supabase_setup.sql has been run in Supabase.');
   S.me = me;
   if (!me.active) return showPending();
-  S.settings = await S.api.settings();
-  if (STAFF.includes(me.role)) { const ps = await S.api.people(); S.people = new Map(ps.map(p => [p.id, p])); }
-  else S.people = new Map([[me.id, me]]);
-  renderShell(); if (window.UNI && !S.demo) UNI.ready(Sb.c, me); route();
+  const staff = STAFF.includes(me.role);
+  const [settings,people] = await Promise.all([S.api.settings(),staff ? S.api.people() : [me]]);
+  S.settings = settings;
+  S.people = new Map(people.map(p => [p.id,p]));
+
+
+  renderShell(); if (window.UNI && !S.demo) UNI.ready(Sb.c, me); else route();
 }
 
 function showAuth(mode, msg) {
@@ -1526,7 +1549,7 @@ const upForm=(t,b,cols,def,head,count,run)=>{let got=null,seen=null;return{t,b,f
 /* uploaded data tables */
 const DS={list:null,rows:{},busy:{},err:''},dq={q:''};
 const sbc=()=>UNI.c;
-async function dsList(){try{const{data,error}=await sbc().from('datasets').select('*').order('created_at',{ascending:false});if(error)throw error;DS.list=data;DS.err=''}catch(e){DS.err=e.message||'Could not load';DS.list=DS.list||[]}draw()}
+async function dsList(){if(DS.listBusy)return;DS.listBusy=true;try{const{data,error}=await sbc().from('datasets').select('*').order('created_at',{ascending:false});if(error)throw error;DS.list=data;DS.err=''}catch(e){DS.err=e.message||'Could not load';DS.list=DS.list||[]}finally{DS.listBusy=false}draw()}
 async function dsRows(id){if(DS.busy[id])return;DS.busy[id]=1;try{let all=[];for(let f=0;;f+=1000){const{data,error}=await sbc().from('dataset_rows').select('row').eq('dataset_id',id).order('id').range(f,f+999);if(error)throw error;all=all.concat(data.map(r=>r.row));if(data.length<1000)break}DS.rows[id]=all}catch(e){DS.rows[id]={err:e.message||'Could not load'}}DS.busy[id]=0;draw()}
 async function readSheet(file){await XL();const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});let best=null;for(const n of wb.SheetNames){const a=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}).filter(r=>r.some(c=>String(c).trim()));if(a.length&&(!best||a.length>best.a.length))best={n,a}}if(!best)return{n:'',cols:[],rows:[]};
  const seen={},w=Math.max(...best.a.map(r=>r.length));const cols=Array.from({length:w},(_,i)=>{let c=String(best.a[0][i]??'').replace(/\s+/g,' ').trim()||'Column '+(i+1);if(seen[c])c+=' '+(++seen[c]);else seen[c]=1;return c});
@@ -2161,14 +2184,16 @@ function draw(){if(S.set.cfg)Object.assign(WB,S.set.cfg);real=me.owner?'Director
  if(a!=='role')$('whoami').innerHTML=g?'':real==='Director'?`<label for="role">View as <select id="role">${Object.keys(ROLES).map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label>`:esc((N[me.id]?N[me.id]+', ':'')+real);
  const note=g?'':pend?`${pend} visit${pend>1?'s':''} waiting to be sent. Keep this page open until you are online.`:!fresh?'Showing the last saved copy. Connecting for the latest records…':loadErr?'The connection was lost. Reload the page to see the latest records.':'';$('mode').hidden=!note;$('modein').textContent=note;
  const inC=h.startsWith('claims');$('main').hidden=!UNI.authed||inC;$('rb').hidden=false;$('rb').classList.toggle('off',UNI.authed&&!inC);if(UNI.authed&&inC){if(UNI.shown!==h){UNI.shown=h;UNI.route()}}else UNI.shown='';
- if(!$('main').hidden)$('main').innerHTML=g||(h.startsWith('site-')?site(h.slice(5)):(h.startsWith('data-')?dataView(h.slice(5)):h.startsWith('crm')?crmHub(h.slice(4)):V[k]()));
+ const menuReady=h==='more'&&booted&&db&&real&&!loaded&&!loadErr;
+ if(!$('main').hidden&&menuReady)$('main').innerHTML=moreView()+'<p role="status">Loading records…</p>';
+ else  if(!$('main').hidden)$('main').innerHTML=g||(h.startsWith('site-')?site(h.slice(5)):(h.startsWith('data-')?dataView(h.slice(5)):h.startsWith('crm')?crmHub(h.slice(4)):V[k]()));
  if((a==='fq'||a==='sq')&&$(a)){$(a).focus();try{$(a).setSelectionRange(p,p)}catch{}}
- if(lastH!==h){scrollTo(0,0);lastH=h;if(h==='tasks')setTimeout(()=>$('tasks')?.scrollIntoView({behavior:'smooth'}),50)}names()}
+ if(lastH!==h){scrollTo(0,0);lastH=h;if(h==='tasks')setTimeout(()=>$('tasks')?.scrollIntoView({behavior:'smooth'}),50)}if(loaded)names()}
 
 /* live records */
 let offs=[],timer;const COLS={sites:'sites',stock:'stock',setup:'set',staff:'staff',joins:'joins',approvals:'approvals',wb:'wb',mkt:'mkt'};
 function sub(){offs.forEach(o=>o());offs=[];clearTimeout(timer);loadErr='';loaded=fresh=false;const got={},ok={};timer=setTimeout(()=>{if(!loaded){loadErr='The connection is slow, or you may not have access.';draw()}},10000);
- for(const[n,to]of Object.entries(COLS))offs.push(db.collection(n).onSnapshot(sn=>{const m=pull(sn);if(to==='set')S.set=m.main||{};else S[to]=m;got[n]=1;if(!sn.metadata?.fromCache)ok[n]=1;const all=Object.keys(COLS),was=fresh;loaded=all.every(c=>got[c]);fresh=all.every(c=>ok[c]);if(fresh){loadErr='';clearTimeout(timer);if(!was){setTimeout(flush);setTimeout(connectAll,1500)}}draw()},()=>{loadErr='The connection was lost, or you may not have access.';fresh=false;draw()}))}
+ for(const[n,to]of Object.entries(COLS))offs.push(db.collection(n).onSnapshot(sn=>{const m=pull(sn);if(to==='set')S.set=m.main||{};else S[to]=m;got[n]=1;if(!sn.metadata?.fromCache)ok[n]=1;const all=Object.keys(COLS),was=fresh;loaded=all.every(c=>got[c]);fresh=all.every(c=>ok[c]);if(fresh){loadErr='';clearTimeout(timer);if(!was){setTimeout(flush);setTimeout(connectAll,1500)}}if(loaded||n==='staff'||loadErr)draw()},()=>{loadErr='The connection was lost, or you may not have access.';fresh=false;draw()}))}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,x=b.dataset.x||'';if(F[a]){if(a!=='newSite'&&!fresh)return toast(SLOW);open(a,x);return}Promise.resolve(A[a](x)).then(r=>{if(typeof r==='string')toast(r)})});
 document.addEventListener('input',e=>{if(e.target.id==='dq'){dq.q=e.target.value;const b=$('dbody');if(b)b.innerHTML=dsBody(location.hash.slice(6))}else if(e.target.id==='fq'){flt.q=e.target.value;$('clist').innerHTML=clist()}else if(e.target.id==='sq'){flt.sq=e.target.value;$('sbody').innerHTML=sbody()}else if(cur&&$('dlg').contains(e.target)){hint();$('err').textContent='';window.claude?.hot?.snapshot?.(()=>state())}});
@@ -2187,8 +2212,13 @@ $('undo').onclick=()=>{const u=last;last=null;u?.()};addEventListener('hashchang
 const state=()=>{const v=cur&&$('dlg').open?read():null;if(v)delete v.file;return{form:v&&{n:cur.n,x:cur.x,v},viewAs}};
 let held;const start=d=>{held=d?.form;viewAs=d?.viewAs||'';reopen()},reopen=()=>{if(!held||!fresh||!real)return;const h=held;held=null;try{open(h.n,h.x,h.v)}catch{}};
 UNI.draw=draw;draw();window.claude?.hot?.snapshot?.(()=>state());window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);const rt=setInterval(()=>{if(fresh){reopen();clearInterval(rt)}},500);
-(async()=>{const use=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null).then(x=>x||null);const slow=setTimeout(()=>{booted=true;draw()},15000);
+(async()=>{const use=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null).then(x=>x||null);
  use('assets').then(x=>{assets=x;draw()});use('downloads').then(x=>{dl=x});
- [db,user]=await Promise.all([use('db'),use('user')]);if(user){const m=await user.me();me={id:m.id,owner:await user.isOwner()}}clearTimeout(slow);booted=true;if(db)sub();draw()})();
+ [db,user]=await Promise.all([use('db'),use('user')]);if(user){const m=await user.me();me={id:m.id,owner:await user.isOwner()}}booted=true;if(db){
+    const begin=()=>{removeEventListener('hashchange',begin);clearTimeout(delay);sub();draw()};
+    const delay=setTimeout(begin,3000);
+    if(location.hash.startsWith('#claims')&&!Object.keys(outbox()).length)addEventListener('hashchange',begin);
+    else begin();
+  }draw()})();
 }
 </script></body></html>
