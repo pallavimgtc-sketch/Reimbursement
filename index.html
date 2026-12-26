@@ -255,8 +255,44 @@ body{font-size:17px}button,a.btn{min-height:48px}button{border-radius:10px}input
 header #hq{flex:1 1 220px;max-width:420px;background:#fff;color:#241619;border:0;min-height:44px;border-radius:99px;padding-inline:16px}header #hq[hidden]{display:none}
 details.more>summary{cursor:pointer;color:var(--link);font-weight:600;padding:8px 0;list-style:none}details.more>summary::before{content:'＋ '}details.more[open]>summary::before{content:'－ '}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px);z-index:9}#toast[hidden]{display:none}#toast button{background:none;color:inherit;border-color:currentColor}
+
+/* clear, high-contrast look for day and night, phone first */
+:root{--warnbg:light-dark(#fff4d6,#3a2e0c);--warnline:light-dark(#e0b94f,#8a6d1f);--warnink:light-dark(#5c3d00,#ffe2a0);--hotbg:light-dark(#fde2e1,#4a1714);--hotink:light-dark(#8f1010,#ffb4ab);--warmbg:light-dark(#fff1d6,#3d2c0a);--warmink:light-dark(#7a4b00,#ffd38a);--coldbg:light-dark(#e1eefc,#132a45);--coldink:light-dark(#174a85,#a9cdf5);--card:light-dark(#fbf3f2,#231a1c)}
+html{-webkit-text-size-adjust:100%}
+body{font-size:17px;line-height:1.5;background:var(--bg);color:var(--ink)}
+button,select,input,textarea,.btn{min-height:48px;font-size:17px}
+input,select,textarea{background:light-dark(#fff,#120c0e);color:var(--ink);border:2px solid var(--line)!important}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--go)!important;outline-offset:2px}
+#themeBtn{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7);border-radius:24px;padding:6px 14px;min-height:44px;white-space:nowrap}
+#nav a{display:inline-flex;align-items:center;gap:6px}#nav a i{font-style:normal}
+.temp{padding:3px 9px;border-radius:12px;font-size:14px}.t-hot{background:var(--hotbg);color:var(--hotink)}.t-warm{background:var(--warmbg);color:var(--warmink)}.t-cold{background:var(--coldbg);color:var(--coldink)}
+.geonag,.nudge{background:var(--warnbg)!important;border:2px solid var(--warnline)!important;color:var(--warnink)!important}
+.fug,.fu{border-color:var(--line)!important}.own small,.fug summary span{color:var(--mut)!important}
+.tile{border:2px solid var(--line)}.tile small{color:var(--mut)}
+a{color:var(--link)}
+@media (max-width:760px){
+ body{font-size:18px;padding-bottom:84px}
+ header .t{flex-wrap:wrap;gap:8px}
+ header #nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:60!important;display:flex!important;justify-content:space-around!important;background:var(--red)!important;padding:6px 4px calc(6px + env(safe-area-inset-bottom))!important;box-shadow:0 -2px 12px rgba(0,0,0,.25)!important;overflow:visible!important}
+ header #nav a{flex:1!important;flex-direction:column!important;gap:2px!important;font-size:13px!important;padding:6px 2px!important;border-radius:12px!important;min-width:0!important;text-align:center!important;color:#fff!important;background:transparent!important}
+ header #nav a i{font-size:24px!important;line-height:1!important}
+ header #nav a[aria-current]{background:rgba(255,255,255,.22)!important;font-weight:700!important}
+ .tiles{grid-template-columns:1fr 1fr!important;gap:12px}
+ .tile{min-height:120px;font-size:18px}
+ dialog[open]{width:100vw!important;max-width:100vw!important;max-height:100dvh!important;height:100dvh!important;margin:0!important;border-radius:0!important}
+ table.stack td{font-size:16px}
+ #toast{bottom:96px!important}
+}
 </style>
-<header><div class="w"><div class="t"><b>Malani Operations</b><input id="hq" type="search" placeholder="🔎  Find customer: name or phone" aria-label="Find customer" hidden><span id="whoami"></span><span id="hb"></span><button id="meBtn" type="button" aria-label="Your profile" hidden></button></div><nav id="nav" aria-label="Sections"></nav></div></header>
+<script>
+(function(){const K='malani-look',L={auto:['🌓','Automatic: follows your phone'],light:['☀️','Day look'],dark:['🌙','Night look']};
+ const set=m=>{document.documentElement.dataset.look=m;document.documentElement.style.colorScheme=m==='auto'?'light dark':m;const b=document.getElementById('themeBtn');if(b){b.textContent=L[m][0]+' '+(m==='auto'?'Auto':m==='light'?'Day':'Night');b.title=L[m][1]}};
+ let m='auto';try{m=localStorage.getItem(K)||'auto'}catch{}set(m);
+ document.addEventListener('DOMContentLoaded',()=>set(m));
+ document.addEventListener('click',e=>{if(!e.target.closest('#themeBtn'))return;m=m==='auto'?'light':m==='light'?'dark':'auto';try{localStorage.setItem(K,m)}catch{}set(m);});
+})();
+</script>
+<header><div class="w"><div class="t"><b>Malani Operations</b><input id="hq" type="search" placeholder="🔎  Find customer: name or phone" aria-label="Find customer" hidden><span id="whoami"></span><span id="hb"></span><button id="themeBtn" type="button" aria-label="Change day or night look">🌓</button><button id="meBtn" type="button" aria-label="Your profile" hidden></button></div><nav id="nav" aria-label="Sections"></nav></div></header>
 <div id="mode" role="status" hidden><div class="w" id="modein"></div></div>
 <main class="w" id="main" hidden><p>Opening…</p></main>
 <div id="rb" class="w">
@@ -366,7 +402,7 @@ const TABS = [
   { id: 'claims-approvals', label: 'Approvals', roles: ['manager', 'admin'] },
   { id: 'claims-payments', label: 'Payments', roles: ['accounts', 'admin'] },
   { id: 'claims-reports', label: 'Claim reports', roles: STAFF },
-  { id: 'claims-team', label: 'Team and access', roles: ['admin'] }
+  { id: 'claims-team', label: '👥 Team and access', roles: ['admin', 'manager'] }
 ];
 
 const S = { api: null, demo: false, me: null, people: new Map(), settings: { rate_two_wheeler: 0, rate_four_wheeler: 0 }, view: '', filter: 'all', month: '' };
@@ -917,7 +953,23 @@ function exportCSV(rows) {
   } catch (e) { toast('Could not export: ' + niceErr(e), true); }
 }
 
+async function viewTeamMgr() {
+  const v = $('#rbview'); v.innerHTML = loading();
+  let d; try { d = await (UNI.fn || fnCall)({ action: 'team' }); } catch (e) { v.innerHTML = empty('Could not load the team', niceErr(e)); return; }
+  if (S.view !== 'claims-team') return;
+  const OPS = OPS_ROLES.filter(r => r !== 'Director'), A = [['employee','Staff'],['manager','Manager'],['accounts','Accounts']];
+  const P = d.people.slice().sort((a, b) => (a.active === b.active ? 0 : a.active ? -1 : 1) || String(a.full_name || a.email).localeCompare(b.full_name || b.email));
+  v.innerHTML = `<div class="head"><div><h1>Team</h1><p class="sub">Add people and choose what they can do. Tap <b>Invite someone</b> to add a new person.</p></div><button type="button" class="primary big" id="invBtn">✉️ Invite someone</button></div>
+  <div id="team"><section class="panel" id="invPanel" hidden></section><section class="panel"><div class="tw"><table class="tbl"><thead><tr><th>Person</th><th>Access</th><th>Work area</th><th>Status</th></tr></thead><tbody>${P.map(p => { const locked = p.id === d.me || p.role === 'admin' || p.ops === 'Director';
+   return `<tr data-u="${esc(p.id)}"><td><b>${esc(p.full_name || '—')}</b><br><small class="mute">${esc(p.email || '')}</small></td><td>${locked ? esc(p.role === 'admin' ? 'Admin' : (A.find(x => x[0] === p.role) || [, p.role])[1]) : `<select data-acc aria-label="Access">${A.map(([k, l]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`}</td><td>${locked ? esc(p.ops || '—') : `<select data-wk aria-label="Work area"><option value="">No access</option>${OPS.map(r => `<option ${p.ops === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}</td><td>${locked ? (p.active ? 'Active' : 'Switched off') : `<label class="tog"><input type="checkbox" data-act ${p.active ? 'checked' : ''}> ${p.active ? 'Active' : 'Switched off'}</label>`}${p.joined ? '' : '<br><small class="mute">Invited, not joined</small>'}</td></tr>`; }).join('')}</tbody></table></div></section>
+  <section class="panel"><h2>What the access levels mean</h2><dl class="dl roles"><dt>Staff</dt><dd>Submits their own claims and works in their work area.</dd><dt>Manager</dt><dd>Approves claims, sees reports, and can add people here.</dd><dt>Accounts</dt><dd>Records payments for approved claims.</dd></dl></section></div>`;
+  $('#invBtn').onclick = () => inviteDialog(); loadInvites();
+  $('#team').onchange = async e => { const el = e.target, row = el.closest('tr[data-u]'); if (!row) return; const b = { action: 'setrole', userId: row.dataset.u };
+   if (el.matches('[data-acc]')) b.role = el.value; else if (el.matches('[data-wk]')) b.opsRole = el.value; else if (el.matches('[data-act]')) b.active = el.checked; else return;
+   el.disabled = true; try { await (UNI.fn || fnCall)(b); toast(b.role === 'manager' ? 'Done. They are now a manager.' : 'Saved'); } catch (x) { toast(niceErr(x), true); } viewTeamMgr(); };
+}
 async function viewTeam() {
+  if (S.me?.role !== 'admin') return viewTeamMgr();
   const v = $('#rbview'); v.innerHTML = loading();
   const [ps, st, opr] = await Promise.all([safe(() => S.api.people()), safe(() => S.api.settings()), S.demo ? {} : opsRoleMap()]);
   if (S.view !== 'claims-team') return;
@@ -986,7 +1038,7 @@ function inviteResult(name,email,phone,link,resent){const msg=inviteMsg(name.spl
   if($('#i_wa'))$('#i_wa').onclick=()=>go('https://wa.me/91'+ph+'?text='+encodeURIComponent($('#i_msg').value));
   $('#i_mail').onclick=()=>{location.href='mailto:'+email+'?subject='+encodeURIComponent('Your invite to Malani Operations')+'&body='+encodeURIComponent($('#i_msg').value)};
   $('#i_copy').onclick=()=>cp($('#i_msg').value,'Message copied');$('#i_link').onclick=()=>cp(link,'Link copied')});
- if(S.view==='claims-team')viewTeam()}
+ if(S.view==='claims-team')(S.me?.role==='admin'?viewTeam():viewTeamMgr())}
 async function loadInvites(){const box=$('#invPanel');if(!box||S.demo)return;try{const r=await fnCall({action:'list'});const u=(r.users||[]).sort((a,b)=>(b.invited_at||'')>(a.invited_at||'')?1:-1);box.hidden=!u.length;box.innerHTML=`<h2>Invited, not joined yet · ${u.length}</h2>${u.map(x=>`<div class="prow"><span><b>${esc(x.email)}</b><small>Invited ${x.invited_at?fmtTs(x.invited_at):''}</small></span><span></span><button type="button" class="ghost" data-resend="${esc(x.email)}">New link</button></div>`).join('')}`;box.onclick=e=>{const b=e.target.closest('[data-resend]');if(b)inviteDialog({email:b.dataset.resend})}}catch(e){box.hidden=false;box.innerHTML=`<p class="mute">Could not load pending invites: ${esc(niceErr(e))}</p>`}}
 UNI.invite=p=>inviteDialog(p);UNI.fn=fnCall;UNI.crole=()=>S.me?.role;
 const VIEWS = { claims: viewMine, 'claims-approvals': viewApprovals, 'claims-payments': viewPayments, 'claims-reports': viewReports, 'claims-team': viewTeam };
@@ -1727,9 +1779,9 @@ function teamView(){if(!canTeam())return'<p>Only the owner, managers and CRM hea
  const P=TEAMD.people.slice().sort((a,b)=>(a.active===b.active?0:a.active?-1:1)||OPSR.indexOf(a.ops||'zz')-OPSR.indexOf(b.ops||'zz')||String(a.full_name||a.email).localeCompare(b.full_name||b.email)),ad=TEAMD.isAdmin;
  const cnt=r=>P.filter(p=>p.active&&p.ops===r).length;
  return`<div class="head"><div><h2>Team</h2><p class="m">${num(P.filter(p=>p.active).length)} active people · ${OPSR.filter(r=>cnt(r)).map(r=>`${r}: ${cnt(r)}`).join(' · ')}</p></div><div class="row"><button class="go" data-inv="1">✉️ Invite someone</button></div></div>
- <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Email and mobile</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${P.map(p=>{const locked=p.id===TEAMD.me||(!ad&&(p.role==='admin'||p.ops==='Director'));
-  return`<tr><td><b>${esc(p.full_name||'—')}</b>${p.department?`<br><small>${esc(p.department)}</small>`:''}</td><td>${esc(p.email||'')}${p.phone?`<br><small>${esc(p.phone)}</small>`:''}</td><td>${locked?esc(p.ops||(p.role==='admin'?'Director (admin)':'No access')):`<select data-teamrole="${esc(p.id)}"><option value="">No access</option>${OPSR.filter(r=>ad||r!=='Director').map(r=>`<option ${p.ops===r?'selected':''}>${r}</option>`).join('')}</select>`}</td><td>${!p.active?'<b class="bad">Switched off</b>':p.joined?'Joined':'<b>Invited, not joined</b>'}</td><td>${locked?'':`<button data-teamact="${esc(p.id)}" data-on="${p.active?0:1}">${p.active?'Switch off':'Switch on'}</button>`}${!p.joined&&p.active&&!locked?` <button data-teamlink="${esc(p.email)}">New link</button>`:''}</td></tr>`}).join('')}</tbody></table></div>
- <p class="m">Changing a role takes effect the next time that person opens the app. Switched-off people cannot sign in to Claims or Operations.</p>`}
+ <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Email and mobile</th><th>Work area</th><th>Access</th><th>Status</th><th></th></tr></thead><tbody>${P.map(p=>{const locked=p.id===TEAMD.me||(!ad&&(p.role==='admin'||p.ops==='Director'));
+  return`<tr><td><b>${esc(p.full_name||'—')}</b>${p.department?`<br><small>${esc(p.department)}</small>`:''}</td><td>${esc(p.email||'')}${p.phone?`<br><small>${esc(p.phone)}</small>`:''}</td><td>${locked?esc(p.ops||(p.role==='admin'?'Director (admin)':'No access')):`<select data-teamrole="${esc(p.id)}"><option value="">No access</option>${OPSR.filter(r=>ad||r!=='Director').map(r=>`<option ${p.ops===r?'selected':''}>${r}</option>`).join('')}</select>`}</td><td>${locked?esc(p.role==='admin'?'Admin':p.role==='manager'?'⭐ Manager':p.role==='accounts'?'Accounts':'Staff'):`<select data-teamacc="${esc(p.id)}">${[['employee','Staff'],['manager','⭐ Manager'],['accounts','Accounts'],...(ad?[['admin','Admin']]:[])].map(([k,l])=>`<option value="${k}" ${p.role===k?'selected':''}>${l}</option>`).join('')}</select>`}</td><td>${!p.active?'<b class="bad">Switched off</b>':p.joined?'Joined':'<b>Invited, not joined</b>'}</td><td>${locked?'':`<button data-teamact="${esc(p.id)}" data-on="${p.active?0:1}">${p.active?'Switch off':'Switch on'}</button>`}${!p.joined&&p.active&&!locked?` <button data-teamlink="${esc(p.email)}">New link</button>`:''}</td></tr>`}).join('')}</tbody></table></div>
+ <p class="m"><b>⭐ Manager</b> can add people and change work areas. <b>Work area</b> decides which screens they see. Changing a role takes effect the next time that person opens the app. Switched-off people cannot sign in to Claims or Operations.</p>`}
 document.addEventListener('click',async e=>{const t=e.target;
  if(t.closest('[data-near]'))return findNear();
  if(t.closest('[data-teamre]')){TEAMERR='';TEAMD=null;return draw()}
@@ -1738,6 +1790,7 @@ document.addEventListener('click',async e=>{const t=e.target;
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.matches('[data-nearkm]')){NEARKM=+t.value;return draw()}
  if(t.matches('[data-nearall]')){NEARALL=t.value==='1';return draw()}
+ if(t.matches('[data-teamacc]')){if(t.value==='admin'&&!confirm('Make this person an admin? Admins can do everything, including changing you.'))return draw();t.disabled=true;try{await UNI.fn({action:'setrole',userId:t.dataset.teamacc,role:t.value});toast(t.value==='manager'?'Done. They are now a manager and can add people.':'Access saved');TEAMD=null;draw()}catch(er){toast(er?.message||'Could not save.');t.disabled=false}return}
  if(t.matches('[data-teamrole]')){t.disabled=true;try{await UNI.fn({action:'setrole',userId:t.dataset.teamrole,opsRole:t.value});toast('Role saved');TEAMD=null;draw()}catch(er){toast(er?.message||'Could not save the role.');t.disabled=false}}});
 
 function homeTiles(){const T=[],t=(icon,label,sub,attr,main)=>{const a=attr.startsWith('href');T.push(`<${a?'a':'button'} class="tile${main?' main':''}" ${attr}><i>${icon}</i>${label}<small>${sub}</small></${a?'a':'button'}>`)};
@@ -1892,7 +1945,7 @@ function names(){if(!user)return;const ids=[...new Set([me.id,...Object.keys(S.s
 function draw(){if(S.set.cfg)Object.assign(WB,S.set.cfg);real=me.owner?'Director':S.staff[me.id]?.role||'';if(!ROLES[real])real='';role=real==='Director'&&viewAs?viewAs:real;
  for(const[i,v]of Object.entries(outbox()))if(!S.sites[i])S.sites[i]=v;const pend=Object.keys(outbox()).length;
  const g=gate(),nav=NAV.filter(n=>(n!=='setup'&&n!=='marketing')||real==='Director'),h=location.hash.slice(1)||'today',k=h.startsWith('site-')?'customers':h.startsWith('data-')?'data':h.startsWith('crm')?'crm':h==='more'?'more':h.startsWith('claims')?'claims':nav.includes(h)?h:'today',a=document.activeElement?.id,p=document.activeElement?.selectionStart;
- $('hq').hidden=!!g;$('nav').innerHTML=(g?(UNI.authed?['claims']:[]):navShow(nav,k)).map(n=>`<a href="#${n}" ${n===k?'aria-current="page"':''}>${navLbl(n)}</a>`).join('');$('nav').querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});$('hb').innerHTML=!g&&can('newSite')?'<button data-a="newSite">➕ New customer</button>':'';
+ $('hq').hidden=!!g;$('nav').innerHTML=(g?(UNI.authed?['claims']:[]):navShow(nav,k)).map(n=>`<a href="#${n}" ${n===k?'aria-current="page"':''}><i aria-hidden="true">${NAVL[n]?.[1]||'☰'}</i><span>${navLbl(n)}</span></a>`).join('');$('nav').querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});$('hb').innerHTML=!g&&can('newSite')?'<button data-a="newSite">➕ New customer</button>':'';
  if(a!=='role')$('whoami').innerHTML=g?'':real==='Director'?`<label for="role">View as <select id="role">${Object.keys(ROLES).map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label>`:esc((N[me.id]?N[me.id]+', ':'')+real);
  const note=g?'':pend?`${pend} visit${pend>1?'s':''} waiting to be sent. Keep this page open until you are online.`:!fresh?'Showing the last saved copy. Connecting for the latest records…':loadErr?'The connection was lost. Reload the page to see the latest records.':'';$('mode').hidden=!note;$('modein').textContent=note;
  const inC=h.startsWith('claims');$('main').hidden=!UNI.authed||inC;$('rb').hidden=false;$('rb').classList.toggle('off',UNI.authed&&!inC);if(UNI.authed&&inC){if(UNI.shown!==h){UNI.shown=h;UNI.route()}}else UNI.shown='';
