@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Malani Operations</title>
+<link rel="manifest" href="/malani.webmanifest">
+<link rel="apple-touch-icon" href="/m192.png">
+<meta name="theme-color" content="#7a1f2b">
+<style>.malani-installed [data-malani-install]{display:none!important}</style>
+<script src="/install-malani.js"></script>
 <meta name="claude:search" content="Customer database, operations and expense claims app for a tiles, granite and interiors company. Staff sign in and record sites, calls, showroom visits, quotes, orders, stock, deliveries, kitchen designs and service cases, and submit expense claims for approval and payment. Deep granite-red header, white work lists and progress strips. Also known as a CRM, order tracker or staff reimbursement portal.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap">
 <style>
@@ -829,7 +834,7 @@ function authForm(mode, msg) {
   const info = msg ? `<p class="info">${esc(msg)}</p>` : '';
   if (mode === 'forgot') return `<h2>Reset your password</h2>${info}<form class="form" data-mode="forgot"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><p class="err" hidden></p><button class="primary" id="a_go">Send reset link</button><button type="button" class="link" data-m="in">Back to sign in</button></form>`;
   if (mode === 'up') return `${seg}${info}<form class="form" data-mode="up"><label>Full name<input id="a_name" required maxlength="80" autocomplete="name"></label><label>Mobile number <span class="opt">optional</span><input id="a_phone" type="tel" maxlength="20" autocomplete="tel"></label><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required minlength="6" autocomplete="new-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Create account</button><p class="hint">After you sign up, an admin gives you access.</p></form>`;
-  return `${seg}${info}<form class="form" data-mode="in"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required autocomplete="current-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign in</button><button type="button" class="link" data-m="forgot">Forgot password?</button></form>`;
+  return `${seg}${info}<form class="form" data-mode="in"><label>Email<input type="email" id="a_email" required autocomplete="email"></label><label>Password<input type="password" id="a_pw" required autocomplete="current-password"></label><p class="err" hidden></p><button class="primary" id="a_go">Sign in</button><button type="button" class="link" data-m="forgot">Forgot password?</button></form><button type="button" class="link" data-malani-install>Install Malani App</button>`;
 }
 
 function showPending() {
@@ -2013,7 +2018,7 @@ function homeTiles(){const T=[],t=(icon,label,sub,attr,main)=>{const a=attr.star
  
  if(real==='Director')t('💰','Marketing','Spend and returns','href="#marketing"');
  return`<section>${locNudge()}<div class="tiles">${T.join('')}</div></section>${proView()}${fuRecent()}`}
-function moreView(){const nav=NAV.filter(n=>(n!=='setup'&&n!=='marketing')||real==='Director');return`<section><h1>Everything</h1><div class="tiles">${nav.map(n=>`<a class="tile" href="#${n}"><i>${NAVL[n]?.[1]||'•'}</i>${navLbl(n)}<small>${NAVL[n]?.[2]||''}</small></a>`).join('')}</div></section>`}
+function moreView(){const nav=NAV.filter(n=>(n!=='setup'&&n!=='marketing')||real==='Director');return`<section><h1>Everything</h1><button type="button" class="link" data-malani-install>Install Malani App</button><div class="tiles">${nav.map(n=>`<a class="tile" href="#${n}"><i>${NAVL[n]?.[1]||'•'}</i>${navLbl(n)}<small>${NAVL[n]?.[2]||''}</small></a>`).join('')}</div></section>`}
 const quickBar=s=>{const x=esc(s.id),c=[];if(s.phone)c.push(`<a href="tel:${esc(s.phone)}"><i>📞</i>Call</a>`);if(can('fu'))c.push(`<button data-a="fu" data-x="${x}" class="main"><i>✅</i>Add follow-up</button>`);if(can('share'))c.push(`<button data-a="share" data-x="${x}"><i>💬</i>WhatsApp</button>`);if(can('picks'))c.push(`<button data-a="picks" data-x="${x}"><i>🧱</i>Products</button>`);if(can('fb'))c.push(`<button data-a="fb" data-x="${x}"><i>⭐</i>Feedback link</button>`);if(!s.opt&&can('call'))c.push(`<button data-a="call" data-x="${x}"><i>📝</i>Record call</button>`);if(s.crm&&can('feFu'))c.push(`<button data-a="feFu" data-x="${x}"><i>🚶</i>Visit note</button>`);if(can('addDoc'))c.push(`<button data-a="addDoc" data-x="${x}"><i>🧾</i>Quote or invoice</button>`);if(can('lead'))c.push(`<button data-a="lead" data-x="${x}"><i>✏️</i>${!s.crm||s.crm.Lead_Status==='Active'?'Update needs':'New requirement'}</button>`);return c.length?`<div class="qbar">${c.join('')}</div>`:''};
 const newest=(s,o)=>vals(s.designs).filter(d=>d.opp===o).sort((a,b)=>b.rev-a.rev)[0];
 const finish=(s,k)=>{const o=s.orders[k];if(!o.final&&o.lines.every((_,i)=>L(s,k,i).out===0)){o.final=Date.now();if(!s.opt)[7,15].forEach(n=>{if(!s.tasks['fu'+n+'-'+k])addT(s,'fu'+n+'-'+k,'Calling',n+'-day follow-up after final delivery',day(n),'',true)})}};

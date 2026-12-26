@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Malani Operations",
+  "short_name": "Malani",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#7a1f2b",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/m192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/m512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
