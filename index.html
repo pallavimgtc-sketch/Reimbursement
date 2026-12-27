@@ -419,7 +419,7 @@ html.fbmode body>*:not(#fbpage){display:none!important}html.fbmode body{padding:
 .vzbox{display:flex;flex-direction:column;width:100%;height:100%}
 .vzbar{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.vzbar b{font-size:18px}
 .vztabs{display:flex;gap:8px;padding:8px 12px;overflow-x:auto}.vztabs button{white-space:nowrap;flex:0 0 auto}
-.vzmain{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 12px}
+.vzmain{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 12px;overflow-y:auto}
 .vzctl{flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0}.vzctl label.btn{display:inline-flex;align-items:center;gap:6px;padding:0 16px;min-height:44px;border-radius:22px;background:var(--acc);color:#fff;font-weight:700;cursor:pointer}.vzctl select{width:auto;min-height:44px}.vzn{display:inline-flex;gap:6px;align-items:center;font-size:14px}.vzn input[type=number]{width:70px;min-height:40px}.vzn input[type=color]{width:44px;height:40px;padding:2px}
 .vzstage{position:relative;flex:1;min-height:240px;display:flex;align-items:center;justify-content:center;background:var(--surf2);border-radius:14px;overflow:hidden;touch-action:none}
 .vzstage canvas{max-width:100%;max-height:100%;display:block}.vz3 canvas{width:100%!important;height:100%!important}
@@ -459,7 +459,7 @@ html[lang=kn] body{font-family:"Noto Sans Kannada","Tunga",system-ui,sans-serif}
 
 .vzarpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;padding:8px 0}
 .vzarbig{display:grid!important;gap:6px;text-align:left;align-content:start;padding:20px!important;min-height:170px!important;background:#fff!important;color:#2a1a1d!important;border:2px solid #e2d1d0!important;border-radius:20px!important}
-.vzarbig i{font-size:42px;font-style:normal}.vzarbig b{font-size:20px}.vzarbig small{color:#6b5b5e;font-weight:400;font-size:14px}.vzarbig:disabled{opacity:.6}
+.vzarbig i{font-size:42px;font-style:normal}.vzarbig b{font-size:20px}.vzarbig small{color:#6b5b5e;font-weight:400;font-size:14px}.vzarbig:disabled{opacity:.6}.vzartrue{cursor:default}.vzartrue .vzn{margin-top:4px}.vzartrue select{min-height:44px}.vzarnow{position:absolute;right:10px;bottom:10px;min-height:48px;padding:0 18px;border-radius:24px;font-size:16px;font-weight:800;border:0;background:#7a1f2b;color:#fff}
 #vzxr,#vzcam{position:fixed;inset:0;z-index:9600;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-family:inherit}
 #vzcam{background:#000;overflow:hidden}#vzcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .camtile{position:absolute;left:0;top:0;width:1000px;height:1000px;transform-origin:0 0;background-repeat:repeat;opacity:.93;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6);pointer-events:none}
@@ -2950,11 +2950,11 @@ document.addEventListener('click',async e=>{if(e.target.closest('[data-bpx]'))re
 
 /* ---------- feat11: AR that works — clean full-screen AR (Android ARCore) + live camera mode for every phone ---------- */
 var VZAR=null;
-function vzArUI(){return`<div class="vzarpick">
+function vzArUIWeb(){return`<div class="vzarpick">
  <button class="vzarbig" data-vzcam><i>📷</i><b>Live camera</b><small>Works on every phone. Point at the floor or wall, drag 4 corners, see the tile live.</small></button>
  <button class="vzarbig" data-vzarstart id="vzarbtn" disabled><i>📱</i><b>True AR</b><small id="vzarmsg">Checking this phone…</small></button></div>
  <p class="m vzhint">Choose the tile below first. You can change it inside too.</p>`}
-async function vzArInit(){const btn=document.getElementById('vzarbtn'),msg=document.getElementById('vzarmsg');let ok=false;try{ok=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))}catch{}
+async function vzArInitWeb(){const btn=document.getElementById('vzarbtn'),msg=document.getElementById('vzarmsg');let ok=false;try{ok=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))}catch{}
  if(!btn)return;if(!ok){msg.textContent='Not available on this phone. Needs a newer Android phone with Google Play Services for AR, in Chrome. Use Live camera instead.';return}
  msg.textContent='Loading…';try{await vzThree()}catch{msg.textContent='Could not load. Check the internet and reopen.';return}
  if(VZ.pick.floor){try{VZ._artex=await vzTex(VZ.pick.floor,1,1)}catch{}}
@@ -3039,6 +3039,32 @@ function moveSelForm(){const ids=[...SEL].filter(id=>S.sites[id]),pend=ids.filte
    z.log=z.log||{};z.log[uid()]={t:Date.now(),by:me.id,who:myName()||real,what:`${held?'After verification goes to':'Moved to'} ${[fe&&'field executive '+fe,crm&&'CRM employee '+crm].filter(Boolean).join(' and ')}${v.note?': '+v.note:''}`};return z});
   toast(`Moving ${num(out.length)} leads…`);const e=await masterSave({out});if(e)return e;for(const z of out)S.sites[z.id]=z;SEL.clear();SELM=false;draw();toast(`${num(out.length)} leads moved to ${[fe,crm].filter(Boolean).join(' and ')}`)}}}
 document.addEventListener('change',e=>{if(e.target.id!=='f-fe')return;const t=document.querySelector('#dt')?.textContent||'';if(!/^Move \d/.test(t))return;const c=document.getElementById('f-crmx')||document.getElementById('f-crm'),p=pairCRM(e.target.value);if(!c||!p)return;if(![...c.options].some(o=>o.value===p))c.add(new Option(p,p));c.value=p;c.dispatchEvent(new Event('input',{bubbles:true}))});
+
+/* ---------- feat13: True AR through the phone's own AR viewer (Android Scene Viewer, iPhone Quick Look) ---------- */
+var VZGLB={};
+function vzArUI(){return`<div class="vzarpick">
+ <button class="vzarbig" data-vzcam><i>📷</i><b>Live camera</b><small>Every phone. Point at the floor or wall, drag 4 corners, see the tile live, capture and save.</small></button>
+ <div class="vzarbig vzartrue"><i>📱</i><b>True AR on the floor</b><small>Android (Google Play Services for AR) and iPhone. Tiles are laid on your real floor at real size.</small>
+  <label class="vzn">Area <select id="vzarsize">${[1.2,2.4,3.6,4.8].map(m=>`<option value="${m}" ${(VZ.arSize||2.4)==m?'selected':''}>${m} × ${m} m</option>`).join('')}</select></label>
+  <button class="go" data-vzarbuild>Prepare AR view</button><div id="vzarbox"></div></div></div>
+ <p class="m vzhint">Choose the tile below first. For True AR, tap Prepare, then “View on your floor”, point the phone at the floor and move it slowly.</p>`}
+async function vzArInit(){}
+async function vzArBuild(){const box=document.getElementById('vzarbox'),x=VZ.pick.floor,size=VZ.arSize||2.4;if(!box)return;
+ if(!x){box.innerHTML='<p class="bad">Choose a tile below first.</p>';return}
+ const key=x.sku+'|'+size+'|'+VZ.grout;box.innerHTML='<p class="m">Preparing the tiles… (a few seconds)</p>';
+ try{if(!VZGLB[key]){await vzThree();const{T}=VZ3;const[{GLTFExporter}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/GLTFExporter.js/+esm'),import('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js')]);
+   let im=null;try{im=await vzSkuImg(x)}catch{}const[tw,th]=vzSizeOf(x),lv=vzPattern(im,tw,th,VZ.grout,VZ.gw),c=document.createElement('canvas');c.width=lv[0].width;c.height=lv[0].height;c.getContext('2d').putImageData(lv[0],0,0);
+   const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;
+   const geo=new T.PlaneGeometry(size,size).rotateX(-Math.PI/2),uv=geo.attributes.uv,rx=size*1000/tw,ry=size*1000/th;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*rx,uv.getY(i)*ry);
+   const scene=new T.Scene();scene.add(new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,roughness:.5,metalness:0})));
+   const glb=await new Promise((y,n)=>new GLTFExporter().parse(scene,y,n,{binary:true}));
+   const id=(await assets.upload(new Blob([glb],{type:'model/gltf-binary'}),{type:'model/gltf-binary'})).id;VZGLB[key]=await assets.urlOf(id)}
+  else await import('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js');
+  box.innerHTML=`<model-viewer src="${esc(VZGLB[key])}" alt="${esc(x.name)} laid on a ${size} m square" ar ar-modes="scene-viewer quick-look webxr" ar-placement="floor" ar-scale="fixed" camera-controls touch-action="pan-y" camera-orbit="0deg 60deg auto" shadow-intensity="0.6" style="width:100%;height:260px;background:#efe9e2;border-radius:14px">
+   <button slot="ar-button" class="go vzarnow">📱 View on your floor</button></model-viewer><p class="m">${esc(x.name)}, ${size} × ${size} m. If the button does not appear, this phone does not support AR: use Live camera.</p>`}
+ catch(e){console.warn(e);box.innerHTML='<p class="bad">Could not prepare the AR view. Check the internet connection and try again.</p>'}}
+document.addEventListener('click',e=>{if(e.target.closest('[data-vzarbuild]'))vzArBuild()},true);
+document.addEventListener('change',e=>{if(e.target.id==='vzarsize'&&VZ){VZ.arSize=+e.target.value;const b=document.getElementById('vzarbox');if(b)b.innerHTML=''}});
 
 function homeTiles(){const G={start:[],manage:[],other:[]},t=(g,icon,label,sub,attr,main)=>{const a=attr.startsWith('href');G[g].push(`<${a?'a':'button'} class="tile${main?' main':''}" ${attr}><i>${icon}</i>${label}<small>${sub}</small></${a?'a':'button'}>`)},boss=['Director','CRM head'].includes(role);
  const team=TEAM[role],due=vals(S.sites).reduce((n,s)=>n+openT(s).filter(x=>(!team||x.team===team)&&x.due<=day()).length,0);
