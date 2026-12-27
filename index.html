@@ -407,11 +407,7 @@ const ck=col=>P.id+'|'+col;
 async function cacheGet(col){try{const d=await idb();return await new Promise(y=>{const q=d.transaction('c').objectStore('c').get(ck(col));q.onsuccess=()=>y(q.result||null);q.onerror=()=>y(null)})}catch{return null}}
 const CT={};function cachePut(col){clearTimeout(CT[col]);CT[col]=setTimeout(async()=>{try{const d=await idb();d.transaction('c','readwrite').objectStore('c').put({rows:[...M[col].entries()],last:LAST[col]||'',at:Date.now()},ck(col))}catch{}},3000)}
 window.__clearOpsCache=async()=>{try{const d=await idb();d.transaction('c','readwrite').objectStore('c').clear()}catch{}};
-async function pages(col){const head=await c.from('ops_docs').select('path',{count:'exact',head:true}).like('path',col+'/%');if(head.error)throw er(head.error);const n=head.count||0,k=Math.max(1,Math.ceil(n/PAGE)),out=new Array(k);let i=0;
- const worker=async()=>{while(i<k){const j=i++;out[j]=await R(T().select('path,data,updated_at').like('path',col+'/%').order('path').range(j*PAGE,j*PAGE+PAGE-1))}};
- await Promise.all(Array.from({length:Math.min(6,k)},worker));let rows=out.flat();
- if(rows.length===PAGE*k){let f=PAGE*k;for(;;f+=PAGE){const r=await R(T().select('path,data,updated_at').like('path',col+'/%').order('path').range(f,f+PAGE-1));rows=rows.concat(r);if(r.length<PAGE)break}}
- return rows}
+async function pages(col){let rows=[],after=col+'/';for(;;){const r=await R(T().select('path,data,updated_at').gt('path',after).lt('path',col+'0').order('path').limit(PAGE));rows=rows.concat(r);if(r.length<PAGE)break;after=r[r.length-1].path}return rows}
 function absorb(col,rows,replace){const m=replace?new Map():M[col]||new Map();for(const r of rows){m.set(r.path.slice(col.length+1),r.data);if(r.updated_at&&r.updated_at>(LAST[col]||''))LAST[col]=r.updated_at}M[col]=m}
 const asSnap=(col,cache)=>({docs:[...M[col]].map(([id,v])=>snap(id,v)),metadata:{fromCache:!!cache}});
 const ET={};function emit(col,cache){clearTimeout(ET[col]);ET[col]=setTimeout(()=>{for(const f of EM[col]||[])f(asSnap(col,cache))},cache?0:120)}
