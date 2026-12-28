@@ -543,13 +543,14 @@ const er=e=>{const m=String((e&&e.message)||e||'');return{code:/fetch|network|ti
 const R=async q=>{const{data,error}=await q;if(error)throw er(error);return data};
 const T=()=>c.from('ops_docs');
 /* fast data layer: parallel first load, device copy for instant start, live per-record updates, background refresh */
-const M={},EM={},LAST={},PAGE=1000,IDBN='malani-ops-cache';
+const M={},EM={},LAST={},PAGE=500,IDBN='malani-ops-cache';
 const idb=()=>new Promise((y,n)=>{try{const r=indexedDB.open(IDBN,1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)}catch(e){n(e)}});
 const ck=col=>P.id+'|'+col;
 async function cacheGet(col){try{const d=await idb();return await new Promise(y=>{const q=d.transaction('c').objectStore('c').get(ck(col));q.onsuccess=()=>y(q.result||null);q.onerror=()=>y(null)})}catch{return null}}
 const CT={};function cachePut(col){clearTimeout(CT[col]);CT[col]=setTimeout(async()=>{try{const d=await idb();d.transaction('c','readwrite').objectStore('c').put({rows:[...M[col].entries()],last:LAST[col]||'',at:Date.now()},ck(col))}catch{}},3000)}
 window.__clearOpsCache=async()=>{try{const d=await idb();d.transaction('c','readwrite').objectStore('c').clear()}catch{}};
-async function pages(col){let rows=[],after=col+'/';for(;;){const r=await R(T().select('path,data,updated_at').gt('path',after).lt('path',col+'0').order('path').limit(PAGE));rows=rows.concat(r);if(r.length<PAGE)break;after=r[r.length-1].path}return rows}
+async function RR(mk){let e;for(let i=0;i<5;i++){try{return await R(mk())}catch(x){e=x;await new Promise(y=>setTimeout(y,800*2**i))}}throw e}
+async function pages(col){let rows=[],after=col+'/';for(;;){const a2=after,r=await RR(()=>T().select('path,data,updated_at').gt('path',a2).lt('path',col+'0').order('path').limit(PAGE));rows=rows.concat(r);if(r.length<PAGE)break;after=r[r.length-1].path}return rows}
 function absorb(col,rows,replace){const m=replace?new Map():M[col]||new Map();for(const r of rows){m.set(r.path.slice(col.length+1),r.data);if(r.updated_at&&r.updated_at>(LAST[col]||''))LAST[col]=r.updated_at}M[col]=m}
 const asSnap=(col,cache)=>({docs:[...M[col]].map(([id,v])=>snap(id,v)),metadata:{fromCache:!!cache}});
 const ET={};function emit(col,cache){clearTimeout(ET[col]);ET[col]=setTimeout(()=>{for(const f of EM[col]||[])f(asSnap(col,cache))},cache?0:120)}
@@ -570,7 +571,7 @@ const tellLocal=(p,v)=>{const col=p.split('/')[0];if(!M[col])return;const id=p.s
 const all=async col=>{if(!M[col])await fullLoad(col);return asSnap(col,false)};
 const db={collection:col=>({get:()=>all(col),onSnapshot(f,bad){const L=EM[col]=EM[col]||new Set();L.add(f);listen();
   if(M[col])f(asSnap(col,false));else if(L.size===1){cacheGet(col).then(cv=>{if(cv&&!M[col]){M[col]=new Map(cv.rows);LAST[col]=cv.last;emit(col,true)}});
-   fullLoad(col).catch(e=>{if(M[col]&&LAST[col])return;for(const g of EM[col]||[])bad&&bad(e)})}
+   (function go(n){fullLoad(col).catch(e=>{if(n<6)return setTimeout(()=>go(n+1),Math.min(30000,2000*2**n));if(M[col]&&LAST[col])return;for(const g of EM[col]||[])bad&&bad(e)})})(0)}
   return()=>{L.delete(f)}}}),
  doc:p=>({get:async()=>{const r=await R(T().select('data').eq('path',p).maybeSingle());return snap(p.split('/')[1],r?r.data:undefined)},
   set:async v=>{await R(T().upsert({path:p,data:v,updated_at:new Date().toISOString()}));tellLocal(p,v)},
@@ -1550,7 +1551,7 @@ const put=(col,id,data,old,whole)=>{if(data)S[col][id]=data;else delete S[col][i
  return q=q.then(()=>retry(()=>{if(!data)return d.delete();if(!old||whole)return d.set(clone(data));const p=diff(data,old);return Object.keys(p).length?d.update(p):0})).catch(e=>{fail=why(e);if(old)S[col][id]=old;else delete S[col][id];draw();toast(fail)})};
 const undoTo=(col,id,old)=>{const mine=S[col][id]?canon(S[col][id]):'';return()=>{const c=S[col][id];if((c?canon(c):'')!==mine)return toast('Someone has changed this since, so it cannot be undone.');put(col,id,old?clone(old):null,c,true);draw();toast('Undone')}};
 const SLOW='Still connecting. Try again in a moment.';
-const change=(id,what,fn,quiet)=>{if(!fresh)return SLOW;if(outbox()[id])return'This visit is still waiting to be sent. Try again once you are online.';const old=S.sites[id];if(!old)return'This site has been deleted.';const s=clone(old),r=fn(s);if(typeof r==='string'&&r[0]==='!')return r.slice(1);const m=typeof r==='string'?r:what;s.log[uid()]={t:Date.now(),by:me.id,who:real,what:m};put('sites',id,s,old);draw();if(!quiet)toast(m,undoTo('sites',id,old))};
+const change=(id,what,fn,quiet)=>{if(!fresh&&!(loaded&&S.sites[id]&&navigator.onLine))return SLOW;if(outbox()[id])return'This visit is still waiting to be sent. Try again once you are online.';const old=S.sites[id];if(!old)return'This site has been deleted.';const s=clone(old),r=fn(s);if(typeof r==='string'&&r[0]==='!')return r.slice(1);const m=typeof r==='string'?r:what;s.log[uid()]={t:Date.now(),by:me.id,who:real,what:m};put('sites',id,s,old);draw();if(!quiet)toast(m,undoTo('sites',id,old))};
 /* one person at a time may reserve or send stock, working from a fresh read */
 const TAB=uid();
 async function stockChange(id,what,fn){if(!fresh)return SLOW;const k=db.doc('locks/stock');try{let ok=false;for(let i=0;i<12&&!ok;i++){ok=(await retry(()=>k.acquire({holder:TAB,ttlMs:20000}))).acquired;if(!ok)await wait(700)}if(!ok)return'Someone else is updating stock. Try again in a moment.';
