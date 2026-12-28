@@ -2259,13 +2259,13 @@ function verifyForm(id){const s=S.sites[id],fe=ownFE(s)||s.crm?.Proposed_FE||'';
  hint:v=>{const c=v.crmx||pairCRM(v.fe)||ownCRM(s);return v.fe?`${v.fe} gets the site visit. ${c?c+' gets the follow-up calls.':'No CRM partner yet: choose a CRM executive above.'}`:'Choose who takes this lead. Their CRM partner is added automatically.'},
  ok:v=>{if(!v.out)return'Choose what happened on the call.';if(!v.notes||!v.notes.trim())return'Write a short note.';const dead=['Wrong number','Not interested'].includes(v.out);if(!dead&&!v.fe)return'Choose the field executive.';if(!dead&&!v.call)return'Choose the next follow-up date.';
   const crm=v.crmx||pairCRM(v.fe)||ownCRM(s),fid=uid(),who=myName()||real;if(!dead){const o=offShift(v.call,crm||v.fe);if(o.moved)setTimeout(()=>toast(o.msg),400);v.call=o.d}
-  return change(id,`Verification call: ${v.out}. ${v.notes.trim()}`+(dead?'':` Given to ${v.fe}${crm?' and '+crm:''}.`),z=>{z.verify=dead?'rejected':'verified';
+  const rr=change(id,`Verification call: ${v.out}. ${v.notes.trim()}`+(dead?'':` Given to ${v.fe}${crm?' and '+crm:''}.`),z=>{z.verify=dead?'rejected':'verified';
    z.fu=z.fu||{};z.fu[fid]={t:Date.now(),by:me.id,who,notes:v.notes.trim(),status:'Verification: '+v.out,call:dead?'':v.call,asg:dead?'':crm};
    for(const[k,t]of Object.entries(z.tasks))if(!t.done&&(k==='verify'||/^(fnext|fuc|fuv)/.test(k)))t.done=Date.now();
    if(dead){z.crm={...(z.crm||{}),Lead_Status:'Lost',Lead_Stage:'Lost',Lost_Reason:v.out,Latest_Remark:v.notes.trim(),Verified_By:who,stageAt:Date.now()};return}
    if(v.alt&&digits(v.alt).length)z.crm={...(z.crm||{}),Alternate_Mobile:digits(v.alt)};if(v.refname)z.crm={...(z.crm||{}),Referred_By:v.refname.trim()};if(v.refph&&digits(v.refph).length)z.crm={...(z.crm||{}),Referred_By_Phone:digits(v.refph)};
    z.crm={...(z.crm||{}),...(v.cos?{Brands_Mentioned:mergeCos(z.crm?.Brands_Mentioned,v.cos)}:{}),Assigned_FE:v.fe,...(crm?{Assigned_CRM:crm}:{}),Verified_By:who,Verified_On:day(),Latest_Remark:v.notes.trim(),Next_Call_Date:v.call,Last_Follow_Up:Date.now(),Lead_Stage:z.crm?.Lead_Stage==='New Lead'?'Contacted':z.crm?.Lead_Stage};z.fe=v.fe;
-   addT(z,'fuc'+fid,'Calling','Follow up with '+z.name+' (verified)',v.call,crm,true);addT(z,'fnext','Field','Visit '+z.name+' (verified lead)',v.call,v.fe)})}}}
+   addT(z,'fuc'+fid,'Calling','Follow up with '+z.name+' (verified)',v.call,crm,true);z.crm.Proposed_FE='';z.crm.Proposed_CRM='';z.crm.Proposed_Next='';addT(z,'fnext','Field','Visit '+z.name+' (verified lead)',v.call,v.fe)});if(!rr)setTimeout(()=>popNote(dead?'Lead closed':'✓ Verified and handed over',dead?`${s.name} was marked ${v.out.toLowerCase()} and closed.`:`${s.name} is now verified. It has moved to ${v.fe} (site visit)${crm?' and '+crm+' (follow-up calls)':''}. Both will see it in their lists from now on.`),350);return rr}}}
 
 /* ---------- attendance, activity, security log, CRM work hours, display team ---------- */
 var TRACK=['Field executive','Verification and calling','CRM head','Display'];
