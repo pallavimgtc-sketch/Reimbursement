@@ -3656,7 +3656,7 @@ function attendForm2(x){const[id,vk]=x.split('|'),s=S.sites[id],v=s.visits[vk];r
 var SHOP=new URLSearchParams(location.search).has('shop'),SHOPI=[],SHOPU={},SHQ={q:'',cat:'',brand:'',size:'',finish:'',n:60};
 const shopLink=()=>location.origin+location.pathname+'?shop=1';
 async function shopLoad(){document.documentElement.classList.add('shopmode');let box=document.getElementById('shop');if(!box){box=document.createElement('div');box.id='shop';document.body.append(box)}box.innerHTML='<p style="padding:40px;text-align:center">Loading our collections…</p>';
- try{const r=await fetch('https://kgdfrniuyjrrvsbqfwim.supabase.co/functions/v1/catalog',{headers:{apikey:'sb_publishable_W1AEDBxOSnZiZovMpi3klg_p9Uwy121'}});const j=await r.json();SHOPI=j.items||[]}catch{box.innerHTML='<p style="padding:40px;text-align:center">Could not load the collections. Please check your internet and try again.</p>';return}
+ try{const r=await fetch('https://kgdfrniuyjrrvsbqfwim.supabase.co/functions/v1/catalog',{headers:{apikey:'sb_publishable_W1AEDBxOSnZiZovMpi3klg_p9Uwy121'}});const j=await r.json();SHOPI=j.items||[];if(j.room)window.__ROOMURL=j.room}catch{box.innerHTML='<p style="padding:40px;text-align:center">Could not load the collections. Please check your internet and try again.</p>';return}
  S.stock={};S.wb={};for(const x of SHOPI){S.stock['g'+x.id]={sku:x.sku,name:x.name,unit:x.unit||'box',batch:'',wh:'',got:x.avail?1:0,brand:x.brand,size:x.size,cat:x.cat,finish:x.finish};if(x.img){const a='g/'+x.id;SHOPU[a]=x.img;S.wb[skuKey(x.sku)]={mod:'skuimg',sku:x.sku,asset:a,size:x.size}}}
  window.__SHOPU=SHOPU;assets={urlOf:async id=>SHOPU[id]||'',upload:async()=>{throw Error('no')}};shopDraw()}
 function shopOpts(k){return[...new Set(SHOPI.map(x=>x[k]).filter(Boolean))].sort()}
@@ -3826,8 +3826,8 @@ document.addEventListener('click',e=>{if(!TOUR&&e.target.closest&&e.target.close
 /* ---- feat41: real bedroom design (bedroom_1.glb) as a preset 3D/VR room ---- */
 VZ_ROOMS.push(['bed1','🛏️ Master bedroom (designer room)']);
 var VZROOM_URL='rooms/bedroom_1.glb',VZROOM_GL=null;
-async function vzRoomBuf(msg){const cn='malani-rooms';let res=null;
- try{const c=await caches.open(cn);res=await c.match(VZROOM_URL);if(!res){const r=await fetch(VZROOM_URL);if(!r.ok)throw 0;await c.put(VZROOM_URL,r.clone());res=r}}catch{res=await fetch(VZROOM_URL);if(!res.ok)throw new Error('room')}
+async function vzRoomBufOld(msg){const cn='malani-rooms';let res=null;
+ try{const c=await caches.open(cn);res=await c.match(VZROOM_URL);if(!res){const r=await fetch(VZROOM_URL);if(!r.ok)throw new Error(r.status===404?'missing':'http '+r.status);await c.put(VZROOM_URL,r.clone());res=r}}catch{res=await fetch(VZROOM_URL);if(!res.ok)throw new Error(res.status===404?'missing':'http '+res.status)}
  const tot=+res.headers.get('content-length')||0;if(!res.body||!tot)return res.arrayBuffer();
  const rd=res.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(msg)msg.textContent=`Loading the bedroom… ${Math.round(got*100/tot)}%`}
  const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out.buffer}
@@ -3835,7 +3835,7 @@ async function vzRoomScene(msg){if(VZROOM_GL)return VZROOM_GL;const{GLTFLoader}=
  const buf=await vzRoomBuf(msg);if(msg)msg.textContent='Setting up the room…';VZROOM_GL=await new Promise((ok,no)=>new GLTFLoader().parse(buf,'',g=>ok(g.scene),no));return VZROOM_GL}
 async function vzBedroom(){const box=document.getElementById('vz3');if(!box)return;vzStop3d();
  box.innerHTML='<div class="vzempty"><i>🛏️</i><p id="vzbmsg">Loading the bedroom… (first time takes a little longer)</p></div>';
- let model;try{await vzThree();model=(await vzRoomScene(document.getElementById('vzbmsg'))).clone(true)}catch(e){box.innerHTML='<div class="vzempty"><i>📶</i><p>The bedroom could not load. Check the internet connection and try again.</p></div>';return}
+ let model;try{await vzThree();model=(await vzRoomScene(document.getElementById('vzbmsg'))).clone(true)}catch(e){const m=String(e&&e.message||e);box.innerHTML=`<div class="vzempty"><i>${m==='missing'?'📁':'📶'}</i><p id="vzbmsg">${m==='missing'?roomSetupHTML():navigator.onLine?'The bedroom could not load ('+esc(m.slice(0,60))+'). Please try again.':'You are offline. Connect to the internet and try again.'}</p></div>`;return}
  if(VZ.room!=='bed1'||!document.getElementById('vz3'))return;
  const{T,OrbitControls,VRButton}=VZ3,W=box.clientWidth||800,H=box.clientHeight||480;box.innerHTML='';
  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(W,H);r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.xr.enabled=true;box.append(r.domElement);
@@ -3851,6 +3851,20 @@ async function vzBedroom(){const box=document.getElementById('vz3');if(!box)retu
  try{const vb=VRButton.createButton(r);vb.style.position='static';vb.classList.add('vzvrb');document.getElementById('vzvr')?.append(vb)}catch{}}
 function vz3dInit(){return VZ&&VZ.room==='bed1'?vzBedroom():vz3dInitOld()}
 function vz3dUI(){const h=vz3dUIOld();return VZ&&VZ.room==='bed1'?h.replace(/<label class="vzn">Paint[\s\S]*?<\/select><\/label>/,'<span class="m">Pick a floor tile below — it is laid on the bedroom floor.</span>'):h}
+
+/* ---------- bedroom design 1 stored in the database (no separate website folder) ---------- */
+(()=>{const r=VZ_ROOMS.find(x=>x[0]==='bed1');if(r)r[1]='🛏️ Bedroom design 1'})();
+const ROOMKEY='room3d~bed1';
+async function vzRoomSrc(){const rec=S.wb&&S.wb[ROOMKEY];if(rec&&rec.asset){if(SHOP&&window.__ROOMURL)return{url:window.__ROOMURL,key:'bed1-'+rec.asset};try{const u=await assets.urlOf(rec.asset);if(u)return{url:u,key:'bed1-'+rec.asset}}catch{}}if(SHOP&&window.__ROOMURL)return{url:window.__ROOMURL,key:'bed1-shop'};return{url:'rooms/bedroom_1.glb',key:'bed1-site'}}
+async function vzRoomBuf(msg){const src=await vzRoomSrc(),ck='https://malani.local/'+src.key;let res=null;
+ try{const c=await caches.open('malani-rooms');res=await c.match(ck);if(!res){const r=await fetch(src.url);if(!r.ok)throw new Error(r.status===404||r.status===400?'missing':'http '+r.status);await c.put(ck,r.clone());res=r}}catch(e){if(String(e.message)==='missing')throw e;res=await fetch(src.url);if(!res.ok)throw new Error(res.status===404||res.status===400?'missing':'http '+res.status)}
+ const tot=+res.headers.get('content-length')||0;if(!res.body||!tot)return res.arrayBuffer();
+ const rd=res.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(msg)msg.textContent=`Loading the bedroom… ${Math.round(got*100/tot)}%`}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out.buffer}
+function roomSetupHTML(){return can('stock')||['Director','CRM head'].includes(real)?`<span style="display:block">Bedroom design 1 needs its 3D file added once. <button class="go" data-roomup>📁 Add the bedroom design file (bedroom_1.glb)</button></span><span class="m" style="display:block;margin-top:6px">After this everyone, including customers on the customer link, sees it. No website folder is needed.</span>`:'Bedroom design 1 is not set up yet. Please ask the office to add it once.'}
+document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('[data-roomup]')))return;e.preventDefault();const inp=document.createElement('input');inp.type='file';inp.accept='.glb,model/gltf-binary';
+ inp.onchange=async()=>{const f=inp.files[0];if(!f)return;if(!/\.glb$/i.test(f.name))return toast('Choose the .glb file.',1);const m=document.getElementById('vzbmsg');if(m)m.textContent='Uploading the bedroom design… please keep this page open.';
+  try{const a=await assets.upload(f,{type:'model/gltf-binary'});const old=S.wb[ROOMKEY];await put('wb',ROOMKEY,{mod:'room3d',name:'Bedroom design 1',asset:a.id,size:f.size,by:me.id,t:Date.now()},old);VZROOM_GL=null;toast('✅ Bedroom design 1 is ready for everyone');setTimeout(()=>{if(VZ&&VZ.room==='bed1')vzBedroom()},400)}catch(err){toast('The file did not upload: '+(err.message||err)+'. Try again on Wi-Fi.',1);if(m)m.innerHTML=roomSetupHTML()}};inp.click()});
 
 function homeTiles(){const G={start:[],manage:[],other:[]},t=(g,icon,label,sub,attr,main)=>{const a=attr.startsWith('href');G[g].push(`<${a?'a':'button'} class="tile${main?' main':''}" ${attr}><i>${icon}</i>${label}<small>${sub}</small></${a?'a':'button'}>`)},boss=['Director','CRM head'].includes(role);
  const team=TEAM[role],due=vals(S.sites).reduce((n,s)=>n+openT(s).filter(x=>(!team||x.team===team)&&x.due<=day()).length,0);
