@@ -3843,7 +3843,7 @@ async function vzBedroom(){const box=document.getElementById('vz3');if(!box)retu
  scene.add(new T.HemisphereLight('#ffffff','#b8a99a',1.6));scene.add(new T.AmbientLight('#ffffff',.5));const sun=new T.DirectionalLight('#fff7ea',1.4);sun.position.set(2,4,3);scene.add(sun);
  const p1=new T.PointLight('#fff2dd',2.2,8,1.2);p1.position.set(0,2.4,0);scene.add(p1);
  model.position.set(-2.92,-.3,2.63);scene.add(model);model.updateMatrixWorld(true);
- const floors=[];model.traverse(o=>{if(!o.isMesh)return;const n=o.material?.name||'';if(/Sumele/i.test(n))o.visible=false;if(n==='[Carrera Marble]')floors.push(o)});
+ const floors=[];model.traverse(o=>{if(!o.isMesh)return;const n=o.material?.name||'';if(n==='[Carrera Marble]')floors.push(o)});
  const tex=await vzTex(VZ.pick.floor,1,1),fm=new T.MeshStandardMaterial({map:tex,roughness:.35,metalness:.05});
  for(const o of floors){const g=o.geometry.clone(),p=g.attributes.position,v=new T.Vector3(),uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);uv[i*2]=v.x;uv[i*2+1]=-v.z}g.setAttribute('uv',new T.BufferAttribute(uv,2));o.geometry=g;o.material=fm}
  cam.position.set(-1.5,1.6,1.6);const ctl=new OrbitControls(cam,r.domElement);ctl.target.set(.3,1,-.4);ctl.maxDistance=3.2;ctl.minDistance=.2;ctl.maxPolarAngle=Math.PI*.62;ctl.update();
