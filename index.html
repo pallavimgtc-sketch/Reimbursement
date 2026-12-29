@@ -3656,9 +3656,9 @@ function attendForm2(x){const[id,vk]=x.split('|'),s=S.sites[id],v=s.visits[vk];r
 var SHOP=new URLSearchParams(location.search).has('shop'),SHOPI=[],SHOPU={},SHQ={q:'',cat:'',brand:'',size:'',finish:'',n:60};
 const shopLink=()=>location.origin+location.pathname+'?shop=1';
 async function shopLoad(){document.documentElement.classList.add('shopmode');let box=document.getElementById('shop');if(!box){box=document.createElement('div');box.id='shop';document.body.append(box)}box.innerHTML='<p style="padding:40px;text-align:center">Loading our collections…</p>';
- try{const r=await fetch('https://kgdfrniuyjrrvsbqfwim.supabase.co/functions/v1/catalog',{headers:{apikey:'sb_publishable_W1AEDBxOSnZiZovMpi3klg_p9Uwy121'}});const j=await r.json();SHOPI=j.items||[];if(j.room)window.__ROOMURL=j.room}catch{box.innerHTML='<p style="padding:40px;text-align:center">Could not load the collections. Please check your internet and try again.</p>';return}
+ try{const r=await fetch('https://kgdfrniuyjrrvsbqfwim.supabase.co/functions/v1/catalog',{headers:{apikey:'sb_publishable_W1AEDBxOSnZiZovMpi3klg_p9Uwy121'}});const j=await r.json();SHOPI=j.items||[];if(j.room)window.__ROOMURL=j.room;if(j.rooms){window.__ROOMS=j.rooms;S.wb=S.wb||{}}}catch{box.innerHTML='<p style="padding:40px;text-align:center">Could not load the collections. Please check your internet and try again.</p>';return}
  S.stock={};S.wb={};for(const x of SHOPI){S.stock['g'+x.id]={sku:x.sku,name:x.name,unit:x.unit||'box',batch:'',wh:'',got:x.avail?1:0,brand:x.brand,size:x.size,cat:x.cat,finish:x.finish};if(x.img){const a='g/'+x.id;SHOPU[a]=x.img;S.wb[skuKey(x.sku)]={mod:'skuimg',sku:x.sku,asset:a,size:x.size}}}
- window.__SHOPU=SHOPU;assets={urlOf:async id=>SHOPU[id]||'',upload:async()=>{throw Error('no')}};shopDraw()}
+ window.__SHOPU=SHOPU;assets={urlOf:async id=>SHOPU[id]||'',upload:async()=>{throw Error('no')}};for(const r of (window.__ROOMS||[]))if(r.key!=='room3d~bed1')S.wb[r.key]={mod:'room3d',name:r.name,asset:'shop:'+r.key};shopDraw()}
 function shopOpts(k){return[...new Set(SHOPI.map(x=>x[k]).filter(Boolean))].sort()}
 function shopList(){const w=SHQ.q.toLowerCase();return SHOPI.filter(x=>(!w||[x.name,x.brand,x.cat,x.size,x.finish,x.company].join(' ').toLowerCase().includes(w))&&(!SHQ.cat||x.cat===SHQ.cat)&&(!SHQ.brand||x.brand===SHQ.brand)&&(!SHQ.size||x.size===SHQ.size)&&(!SHQ.finish||x.finish===SHQ.finish))}
 function shopDraw(){const box=document.getElementById('shop');if(!box)return;const L=shopList(),sel=(k,l)=>{const o=shopOpts(k);return o.length?`<select data-shf="${k}"><option value="">${l}: all</option>${o.map(v=>`<option ${SHQ[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`:''};
@@ -3849,8 +3849,8 @@ async function vzBedroom(){const box=document.getElementById('vz3');if(!box)retu
  cam.position.set(-1.5,1.6,1.6);const ctl=new OrbitControls(cam,r.domElement);ctl.target.set(.3,1,-.4);ctl.maxDistance=3.2;ctl.minDistance=.2;ctl.maxPolarAngle=Math.PI*.62;ctl.update();
  r.setAnimationLoop(()=>{ctl.update();r.render(scene,cam)});VZ._3={r,scene,cam};
  try{const vb=VRButton.createButton(r);vb.style.position='static';vb.classList.add('vzvrb');document.getElementById('vzvr')?.append(vb)}catch{}}
-function vz3dInit(){return VZ&&VZ.room==='bed1'?vzBedroom():vz3dInitOld()}
-function vz3dUI(){const h=vz3dUIOld();return VZ&&VZ.room==='bed1'?h.replace(/<label class="vzn">Paint[\s\S]*?<\/select><\/label>/,'<span class="m">Pick a floor tile below — it is laid on the bedroom floor.</span>'):h}
+function vz3dInitBed(){return VZ&&VZ.room==='bed1'?vzBedroom():vz3dInitOld()}
+function vz3dUIBed(){const h=vz3dUIOld();return VZ&&VZ.room==='bed1'?h.replace(/<label class="vzn">Paint[\s\S]*?<\/select><\/label>/,'<span class="m">Pick a floor tile below — it is laid on the bedroom floor.</span>'):h}
 
 /* ---------- bedroom design 1 stored in the database (no separate website folder) ---------- */
 (()=>{const r=VZ_ROOMS.find(x=>x[0]==='bed1');if(r)r[1]='🛏️ Bedroom design 1'})();
@@ -3865,6 +3865,68 @@ function roomSetupHTML(){return can('stock')||['Director','CRM head'].includes(r
 document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('[data-roomup]')))return;e.preventDefault();const inp=document.createElement('input');inp.type='file';inp.accept='.glb,model/gltf-binary';
  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;if(!/\.glb$/i.test(f.name))return toast('Choose the .glb file.',1);const m=document.getElementById('vzbmsg');if(m)m.textContent='Uploading the bedroom design… please keep this page open.';
   try{const a=await assets.upload(f,{type:'model/gltf-binary'});const old=S.wb[ROOMKEY];await put('wb',ROOMKEY,{mod:'room3d',name:'Bedroom design 1',asset:a.id,size:f.size,by:me.id,t:Date.now()},old);VZROOM_GL=null;toast('✅ Bedroom design 1 is ready for everyone');setTimeout(()=>{if(VZ&&VZ.room==='bed1')vzBedroom()},400)}catch(err){toast('The file did not upload: '+(err.message||err)+'. Try again on Wi-Fi.',1);if(m)m.innerHTML=roomSetupHTML()}};inp.click()});
+
+/* ---------- 3D designs from GLB files: upload by interiors/directors, cut-away walls, tile floors and walls ---------- */
+['Director','CRM head','Interiors'].forEach(r=>{if(Array.isArray(ROLES[r])&&!ROLES[r].includes('room3d'))ROLES[r].push('room3d')});
+var GLBC={},GLBWALL={};
+function glbRooms(){const L=[];const b=S.wb&&S.wb['room3d~bed1'];L.push({id:'bed1',key:'bed1',name:b?.name||'Bedroom design 1',asset:b?.asset||'',floorMat:'[Carrera Marble]',t:0});
+ for(const[k,r]of Object.entries(S.wb||{}))if(r&&r.mod==='room3d'&&k!=='room3d~bed1'&&!r.gone)L.push({id:'r3~'+k.slice(7),key:k,name:r.name||'3D design',asset:r.asset,t:r.t||0});
+ if(SHOP&&window.__ROOMS)for(const r of window.__ROOMS)if(!L.some(x=>x.key===r.key))L.push({...r,id:r.key==='room3d~bed1'?'bed1':'r3~'+r.key.slice(7)});return L}
+function vzRoomsSync(){const keep=VZ_ROOMS.filter(x=>x[0]!=='bed1'&&!String(x[0]).startsWith('r3~'));const g=glbRooms().filter(r=>r.id==='bed1'||r.asset||r.url).map(r=>[r.id,'🏠 '+r.name]);VZ_ROOMS.length=0;VZ_ROOMS.push(...keep,...g)}
+const isGlbRoom=id=>id==='bed1'||String(id||'').startsWith('r3~');
+async function glbUrl(r){if(r.url)return r.url;if(r.asset){const sh=SHOP&&(window.__ROOMS||[]).find(x=>x.key===r.key);if(sh)return sh.url;return await assets.urlOf(r.asset)}return r.id==='bed1'?(window.__ROOMURL||'rooms/bedroom_1.glb'):''}
+async function glbBuf(r,msg){const url=await glbUrl(r);if(!url)throw new Error('missing');const ck='https://malani.local/room-'+(r.asset||r.id);let res=null;
+ try{const c=await caches.open('malani-rooms');res=await c.match(ck);if(!res){const x=await fetch(url);if(!x.ok)throw new Error(x.status===404||x.status===400?'missing':'http '+x.status);await c.put(ck,x.clone());res=x}}catch(e){if(String(e.message)==='missing')throw e;res=await fetch(url);if(!res.ok)throw new Error(res.status===404||res.status===400?'missing':'http '+res.status)}
+ const tot=+res.headers.get('content-length')||0;if(!res.body||!tot)return res.arrayBuffer();const rd=res.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(msg)msg.textContent=`Loading ${r.name}… ${Math.round(got*100/tot)}%`}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out.buffer}
+async function glbScene(r,msg){if(GLBC[r.id])return GLBC[r.id];const{GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js/+esm');const buf=await glbBuf(r,msg);if(msg)msg.textContent='Setting up the room…';GLBC[r.id]=await new Promise((ok,no)=>new GLTFLoader().parse(buf,'',g=>ok(g.scene),no));return GLBC[r.id]}
+function glbSetupHTML(r){return can('room3d')||can('stock')?`<span style="display:block">${esc(r.name)} needs its 3D file. <button class="go" data-roomup="${esc(r.id)}">📁 Add the 3D file (.glb)</button></span>`:`${esc(r.name)} is not ready yet. Please ask the office.`}
+async function vzGlbRoom(){const r=glbRooms().find(x=>x.id===VZ.room);const box=document.getElementById('vz3');if(!box||!r)return;vzStop3d();
+ box.innerHTML=`<div class="vzempty"><i>🏠</i><p id="vzbmsg">Loading ${esc(r.name)}… (the first time takes a little longer)</p></div>`;
+ let model;try{await vzThree();model=(await glbScene(r,document.getElementById('vzbmsg'))).clone(true)}catch(e){const m=String(e&&e.message||e);box.innerHTML=`<div class="vzempty"><i>${m==='missing'?'📁':'📶'}</i><p id="vzbmsg">${m==='missing'?glbSetupHTML(r):navigator.onLine?'The room could not load ('+esc(m.slice(0,60))+'). Please try again.':'You are offline. Connect to the internet and try again.'}</p></div>`;return}
+ if(VZ.room!==r.id||!document.getElementById('vz3'))return;
+ const{T,OrbitControls,VRButton}=VZ3,W=box.clientWidth||800,H=box.clientHeight||480;box.innerHTML='';
+ const rd=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});rd.setPixelRatio(Math.min(2,devicePixelRatio));rd.setSize(W,H);rd.outputColorSpace=T.SRGBColorSpace;rd.toneMapping=T.ACESFilmicToneMapping;rd.xr.enabled=true;box.append(rd.domElement);
+ const scene=new T.Scene();scene.background=new T.Color('#e9e6e1');const cam=new T.PerspectiveCamera(60,W/H,.05,200);
+ scene.add(new T.HemisphereLight('#ffffff','#b8a99a',1.6));scene.add(new T.AmbientLight('#ffffff',.5));const sun=new T.DirectionalLight('#fff7ea',1.3);sun.position.set(3,6,4);scene.add(sun);
+ scene.add(model);model.updateMatrixWorld(true);
+ // centre the model on the floor
+ const bb=new T.Box3().setFromObject(model),ctr=bb.getCenter(new T.Vector3());model.position.x-=ctr.x;model.position.z-=ctr.z;model.position.y-=bb.min.y;model.updateMatrixWorld(true);
+ const B=new T.Box3().setFromObject(model),sz=B.getSize(new T.Vector3()),hgt=sz.y,mid=B.getCenter(new T.Vector3());const p1=new T.PointLight('#fff2dd',2,Math.max(sz.x,sz.z)*1.5,1.2);p1.position.set(0,hgt*.9,0);scene.add(p1);
+ const floors=[],walls=[],all=[];
+ model.traverse(o=>{if(!o.isMesh)return;all.push(o);const b=new T.Box3().setFromObject(o),s=b.getSize(new T.Vector3());o.userData.bb=b;
+  const isFloor=r.floorMat?(o.material?.name===r.floorMat):(s.y<.06&&b.max.y<B.min.y+.15&&s.x*s.z>sz.x*sz.z*.08);
+  if(isFloor){floors.push(o);return}
+  // a wall: tall, thin, near the outer edge of the room
+  const tall=s.y>hgt*.6,thinX=s.x<.35&&s.z>sz.z*.3,thinZ=s.z<.35&&s.x>sz.x*.3;
+  if(tall&&(thinX||thinZ)){const ax=thinX?'x':'z',pos=(b.min[ax]+b.max[ax])/2;if(Math.abs(pos-mid[ax])>(ax==='x'?sz.x:sz.z)*.3){o.userData.wall={ax,pos,side:Math.sign(pos-mid[ax])};walls.push(o)}}});
+ // things fixed on a wall (panels, wall tiles, frames, curtains) hide with that wall
+ for(const o of all){if(o.userData.wall||floors.includes(o))continue;const b=o.userData.bb;for(const w of walls){const W2=w.userData.wall,lo=b.min[W2.ax],hi=b.max[W2.ax],th=.22;if((W2.side>0?lo>W2.pos-th:hi<W2.pos+th)&&(hi-lo)<.3){o.userData.onWall=w;break}}}
+ const uvWorld=(o,f)=>{const g=o.geometry.clone(),p=g.attributes.position,v=new T.Vector3(),uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);const q=f(v);uv[i*2]=q[0];uv[i*2+1]=q[1]}g.setAttribute('uv',new T.BufferAttribute(uv,2));o.geometry=g};
+ if(VZ.pick.floor){const tex=await vzTex(VZ.pick.floor,1,1),fm=new T.MeshStandardMaterial({map:tex,roughness:.35,metalness:.05});for(const o of floors){uvWorld(o,v=>[v.x,-v.z]);o.material=fm}}
+ // walls tiled earlier in this room stay tiled
+ const wallKey=o=>r.id+'|'+all.indexOf(o),tileWall=async(o,x)=>{const tex=await vzTex(x,1,1);uvWorld(o,v=>o.userData.wall?.ax==='x'||((o.userData.bb.max.x-o.userData.bb.min.x)<(o.userData.bb.max.z-o.userData.bb.min.z))?[v.z,v.y]:[v.x,v.y]);o.material=new T.MeshStandardMaterial({map:tex,roughness:.4,metalness:.03});GLBWALL[wallKey(o)]=x};
+ for(const o of all){const x=GLBWALL[wallKey(o)];if(x)await tileWall(o,x)}
+ // camera starts inside the room, at eye height, looking across it
+ const eye=Math.min(1.6,hgt*.6);cam.position.set(B.max.x*.55,eye,B.max.z*.55);const ctl=new OrbitControls(cam,rd.domElement);ctl.target.set(0,eye*.65,0);ctl.maxDistance=Math.max(sz.x,sz.z)*1.6;ctl.minDistance=.2;ctl.maxPolarAngle=Math.PI*.62;ctl.update();
+ // cut-away: hide the wall (and what hangs on it) that stands between the viewer and the room
+ const cut=()=>{for(const w of walls){const W2=w.userData.wall,c=cam.position[W2.ax],t=ctl.target[W2.ax],hide=(c-W2.pos)*(t-W2.pos)<0||(W2.side>0?c>W2.pos-.05:c<W2.pos+.05);w.visible=!hide}for(const o of all)if(o.userData.onWall)o.visible=o.userData.onWall.visible};
+ rd.setAnimationLoop(()=>{ctl.update();if(!rd.xr.isPresenting)cut();else for(const o of all)o.visible=true;rd.render(scene,cam)});VZ._3={r:rd,scene,cam};
+ // tap a wall to put the chosen wall tile on it
+ const ray=new T.Raycaster(),pt=new T.Vector2();let down=null;rd.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+ rd.domElement.addEventListener('pointerup',async e=>{if(!VZ||!VZ.wallTap||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const rc=rd.domElement.getBoundingClientRect();pt.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);ray.setFromCamera(pt,cam);
+  const hit=ray.intersectObjects(all.filter(o=>o.visible&&!floors.includes(o)),false)[0];if(!hit)return;const o=hit.object,b=o.userData.bb,s=b.getSize(new T.Vector3());if(s.y<.3)return toast('Tap a wall or a wall tile, not furniture.');
+  const x=VZ.pick.wall||VZ.pick.floor;if(!x)return toast('Choose a wall tile below first.');toast('Laying '+x.name+' on this wall…');await tileWall(o,x);toast('✅ Wall tiled. Tap another wall, or turn off wall mode.')});
+ try{const vb=VRButton.createButton(rd);vb.style.position='static';vb.classList.add('vzvrb');document.getElementById('vzvr')?.append(vb)}catch{}}
+function vz3dInit(){vzRoomsSync();return VZ&&isGlbRoom(VZ.room)?vzGlbRoom():vz3dInitOld()}
+function vz3dUI(){vzRoomsSync();const h=vz3dUIOld();if(!(VZ&&isGlbRoom(VZ.room)))return h.replace('</select>','</select>'+(can('room3d')?'<button class="sec" data-roomadd>➕ Add 3D design</button>':''));
+ const r=glbRooms().find(x=>x.id===VZ.room);return h.replace(/<label class="vzn">Paint[\s\S]*?<\/select><\/label>/,`<button class="${VZ.wallTap?'go':'sec'}" data-walltap>${VZ.wallTap?'🧱 Wall mode on: tap a wall':'🧱 Tile a wall'}</button>`+(can('room3d')?`<button class="sec" data-roomadd>➕ Add 3D design</button>${r?`<button class="linkb" data-roomup="${esc(r.id)}">🔁 Replace file</button>`:''}${r&&r.key!=='room3d~bed1'&&can('room3d')?`<button class="linkb" data-roomdel="${esc(r.key)}">🗑️ Remove this design</button>`:''}`:''))+'<p class="m" style="margin:4px 0">Drag to walk around; the wall nearest you disappears so you can see inside. Pick a floor tile below. For walls, choose “Feature wall”, tap 🧱 Tile a wall, then tap any wall.</p>'}
+document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-walltap],[data-roomadd],[data-roomup],[data-roomdel]');if(!t||!VZ)return;e.preventDefault();e.stopPropagation();
+ if(t.dataset.walltap!==undefined){VZ.wallTap=!VZ.wallTap;if(VZ.wallTap){VZ.slot='wall'}const b=t;b.className=VZ.wallTap?'go':'sec';b.textContent=VZ.wallTap?'🧱 Wall mode on: tap a wall':'🧱 Tile a wall';if(VZ.wallTap)toast('Choose a tile under “Feature wall”, then tap a wall in the room.');return}
+ if(t.dataset.roomdel){if(!confirm('Remove this 3D design for everyone?'))return;const k=t.dataset.roomdel,old=S.wb[k];await put('wb',k,{...old,gone:true},old);VZ.room='living';vzDraw();return}
+ const upId=t.dataset.roomup;let name=upId?(glbRooms().find(x=>x.id===upId)?.name||'Bedroom design 1'):'';if(!upId){name=prompt('Name for this 3D design (for example “Bedroom design 2” or “Hotel suite”)','');if(!name||!name.trim())return;name=name.trim().slice(0,60)}
+ const inp=document.createElement('input');inp.type='file';inp.accept='.glb,model/gltf-binary';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;if(!/\.glb$/i.test(f.name))return toast('Choose a .glb file.',1);if(f.size>50e6)return toast('This file is over 50 MB. Ask the designer to export a smaller .glb.',1);
+  toast('Uploading '+name+'… please keep this page open.');try{const a=await assets.upload(f,{type:'model/gltf-binary'}),key=upId==='bed1'?'room3d~bed1':(upId?'room3d~'+upId.slice(3):'room3d~'+uid());const old=S.wb[key];await put('wb',key,{mod:'room3d',name,asset:a.id,size:f.size,by:me.id,who:myName()||real,t:Date.now()},old);delete GLBC[upId||''];toast('✅ '+name+' is live for everyone');setTimeout(()=>{if(VZ){VZ.room=key==='room3d~bed1'?'bed1':'r3~'+key.slice(7);delete GLBC[VZ.room];vzDraw()}},500)}catch(err){toast('The file did not upload: '+(err.message||err)+'. Try again on Wi-Fi.',1)}};inp.click()},true);
 
 function homeTiles(){const G={start:[],manage:[],other:[]},t=(g,icon,label,sub,attr,main)=>{const a=attr.startsWith('href');G[g].push(`<${a?'a':'button'} class="tile${main?' main':''}" ${attr}><i>${icon}</i>${label}<small>${sub}</small></${a?'a':'button'}>`)},boss=['Director','CRM head'].includes(role);
  const team=TEAM[role],due=vals(S.sites).reduce((n,s)=>n+openT(s).filter(x=>(!team||x.team===team)&&x.due<=day()).length,0);
